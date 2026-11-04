@@ -115,7 +115,7 @@ test('applyEnv 不会因为隐藏渠道而丢字段', () => {
   assert.deepEqual(config.channels.telegram.chatIds, ['1', '@chan'])
 })
 
-test('所有绑定都指向真实存在的渠道字段', () => {
+test('所有绑定都指向真实存在的配置字段', () => {
   const base = resolveConfig({})
   for (const binding of ENV_BINDINGS) {
     assert.ok(binding.name.startsWith('DSH_NOTIFY_'), binding.name)
@@ -123,11 +123,28 @@ test('所有绑定都指向真实存在的渠道字段', () => {
       const channel = base.channels[binding.channel]
       assert.ok(channel !== undefined, `${binding.channel} 不存在`)
       assert.ok(Object.hasOwn(channel, binding.field), `${binding.channel}.${binding.field} 不存在`)
+    } else if (binding.inbound !== undefined) {
+      assert.ok(Object.hasOwn(base.inbound, binding.inbound), `inbound.${binding.inbound} 不存在`)
     } else {
       assert.ok(binding.global === 'events' || Object.hasOwn(base, binding.global), `${binding.global} 不存在`)
     }
     assert.ok(isKnownEnvVar(binding.name))
   }
+})
+
+test('inbound 相关变量能覆盖配置', () => {
+  const base = resolveConfig({})
+  const { config, overrides } = applyEnv(base, {
+    DSH_NOTIFY_INBOUND_ENABLED: 'true',
+    DSH_NOTIFY_INBOUND_DRY_RUN: 'false',
+    DSH_NOTIFY_INBOUND_ALLOWED_CHATS: 'oc_a,oc_b',
+    DSH_NOTIFY_INBOUND_PREFIX: '!dsh',
+  })
+  assert.equal(config.inbound.enabled, true)
+  assert.equal(config.inbound.dryRun, false)
+  assert.deepEqual(config.inbound.allowedChatIds, ['oc_a', 'oc_b'])
+  assert.equal(config.inbound.commandPrefix, '!dsh')
+  assert.equal(overrides['inbound.enabled'], 'DSH_NOTIFY_INBOUND_ENABLED')
 })
 
 test('resolveHome 优先 DSH_HOME', () => {

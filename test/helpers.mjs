@@ -26,6 +26,8 @@ for (const key of Object.keys(process.env)) {
 export function fakeCtx({ roots = [], webServer, configEditor, entry, extraServices = {} } = {}) {
   const handlers = new Map()
   const registered = []
+  /** 插件通过 ctx.logger 写出的日志行（测试断言/排错用）。 */
+  const logs = []
   const agents = {
     get: (id) => roots.find((agent) => agent.id === id),
     roots: () => roots.slice(),
@@ -39,6 +41,7 @@ export function fakeCtx({ roots = [], webServer, configEditor, entry, extraServi
   const ctx = {
     handlers,
     registered,
+    logs,
     fiber: entry === undefined ? undefined : { entry, state: 2 },
     on(event, handler) {
       const list = handlers.get(event) ?? []
@@ -51,7 +54,7 @@ export function fakeCtx({ roots = [], webServer, configEditor, entry, extraServi
       return () => dispose?.()
     },
     get: (service) => services[service],
-    logger: { info: () => {}, warn: () => {} },
+    logger: { info: (line) => logs.push(String(line)), warn: (line) => logs.push(String(line)) },
   }
   return {
     ctx,

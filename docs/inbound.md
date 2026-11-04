@@ -1,0 +1,65 @@
+# 接收飞书回调（@机器人下发指令）— 设计与安全边界
+
+> 状态：**已实现但默认关闭**。`inbound.enabled: false`，白名单为空时拒绝一切请求。
+> 打开之前请先读完本文的安全章节。
+
+## 为什么需要另起一套
+
+现在用的是**群自定义机器人 webhook**：单向、只能发。它**不可能**收到任何回调。
+要接收事件必须建一个**企业自建应用**（`app_id` + `app_secret`），并在开放平台配置：
+
+| 项 | 值 |
+|---|---|
+| 事件订阅地址 | `https://<你的隧道域名>/plugins/feishu-notify/callback` |
+| 订阅事件 | `im.message.receive_v1`（接收消息，即群里 @机器人） |
+| 权限 | `im:message`（读消息）、`im:message:send_as_bot`（可选，用于回执） |
+| Encrypt Key | 填进 `.env` 的 `DSH_NOTIFY_FEISHU_ENCRYPT_KEY` |
+| Verification Token | 填进 `.env` 的 `DSH_NOTIFY_FEISHU_VERIFY_TOKEN` |
+
+DSH 只监听 `127.0.0.1`，所以还需要一条**公网隧道**（cloudflared / ngrok / frp 任选其一）把
+`https://.../plugins/feishu-notify/callback` 映射到本机的 DSH 端口。
+
+## 数据流
+
+```
+群里 @DSH机器人 #dsh 跑一下测试
+        │
+        ▼  飞书 POST（可能加密）
+https://<隧道>/plugins/feishu-notify/callback
+        │  1. URL 校验（首次配置）：回 challenge
+        │  2. 验签：sha256(timestamp + nonce + encryptKey + body)
+        │  3. 解密：AES-256-CBC(Encrypt Key)，取 event
+        │  4. 白名单：chat_id / sender open_id 必须在允许列表
+        │  5. 指令前缀：#dsh 之后才是要执行的文本
+        │  6. 限流：同一 chat 每分钟最多 N 条
+        ▼
+Agent.followup(createUserMessage(...))  →  目标会话开跑
+```
+
+## 安全模型（默认全关）
+
+| 开关 | 默认 | 含义 |
+|---|---|---|
+| `inbound.enabled` | `false` | 总闸；关掉时回调端点直接 404 |
+| `inbound.dryRun` | `true` | 只校验 + 记日志 + 回执，**不真的执行** |
+| `inbound.allowedChatIds` | `[]` | 空 = 全部拒绝；填群 `chat_id` 才生效 |
+| `inbound.allowedUserIds` | `[]` | 空 = 不限制发送者；建议填自己的 `open_id` |
+| `inbound.commandPrefix` | `#dsh` | 必须以它开头，避免群里闲聊触发 |
+| `inbound.maxPerMinute` | `6` | 单群限流 |
+| `inbound.sessionId` | `''` | 指定目标会话；空 = 最近一个根会话 |
+
+**必须清楚的风险**：一旦 `dryRun: false` 且白名单配好，**该群里任何被允许的人都能让这台机器上的
+DSH 执行任务**——包括读写文件、跑命令、联网。所以：
+
+1. 一定要 `allowedUserIds`（只允许自己），不要只靠群。
+2. 一定要用 `dryRun` 先跑通，看日志确认解析出的指令符合预期，再关掉。
+3. 隧道域名等于公开入口，Encrypt Key / Verification Token 必须配置，否则任何人都能伪造请求。
+4. 建议单独建一个只有自己的群，把机器人拉进去。
+
+## 已知边界
+
+- 只处理 `im.message.receive_v1` 里的文本；图片/文件/富文本暂不解析。
+- 群名字、发送者昵称都需要额外 API 才拿得到，目前只用 id。
+- 回执走已有的 webhook 机器人（如果配了），不调 `im/v1/messages`，因此不需要额外发消息权限。
+- 目标会话是「最近一个根会话」时，如果 GUI 里有多个会话，可能不是你想的那个；建议显式配 `sessionId`。
+- 隧道进程需要常驻；本插件不负责启动/守护它（见下面的命令）。

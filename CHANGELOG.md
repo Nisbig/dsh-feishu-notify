@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] — 2026-11-04
+
+Optional inbound: drive DSH by `@`-mentioning the bot in Feishu. **Off by default.**
+
+### Added
+
+- `lib/inbound.js`: Feishu event-subscription protocol — `challenge` URL verification,
+  `sha256(timestamp + nonce + encryptKey + body)` signature check, AES-256-CBC
+  decryption of `{"encrypt":…}` bodies, `im.message.receive_v1` parsing (with
+  `@_user_N` placeholder stripping), command-prefix extraction, chat/user
+  whitelisting and a per-chat sliding-window rate limiter. Node built-ins only.
+- `POST /plugins/feishu-notify/callback`: the public endpoint a tunnel forwards to.
+  Returns 404 unless inbound is enabled; 401 on a bad signature or verification
+  token; accepts only whitelisted chats/users; ignores messages without the prefix.
+- Prompt injection into a live session via `createUserMessage()` + `agent.followup()`
+  (lazy `@deepseek-ai/dsh-llm` import), targeting `inbound.sessionId` or the most
+  recent root agent.
+- Optional acknowledgement through the configured Feishu webhook.
+- `inbound.*` config with safe defaults: `enabled: false`, `dryRun: true`, empty
+  whitelists (deny all), prefix `#dsh`, 6 messages/minute.
+- Env bindings for the app credentials and every inbound switch, plus
+  [docs/inbound.md](docs/inbound.md) describing the threat model and setup.
+
+### Tests
+
+- 137 tests (was 116): signature/decrypt round-trip, payload parsing, whitelist,
+  rate limiter, and route-level behaviour (404 when disabled, challenge, dry-run,
+  rejected chat/user, 401 on bad signature, encrypted event acceptance).
+
 ## [0.4.1] — 2026-11-04
 
 ### Fixed

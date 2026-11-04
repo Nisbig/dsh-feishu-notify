@@ -27,6 +27,7 @@ session session-xxxx · D:\projects\日常
 - **No subagent spam**: child-agent turns are skipped by default.
 - **Quiet mode**: `minDurationMs` drops short turns.
 - **Fail-safe**: a broken webhook never throws into the agent loop; failures land in the log.
+- **Optional inbound `@bot` commands** (off by default): point a Feishu custom app's event subscription at the plugin's callback endpoint and `@bot #dsh run the tests` in a group drives DSH. Four gates ship closed — signature check, whitelist (chat + user), command prefix, rate limit — and `dryRun` means it only parses, never executes. See [docs/inbound.md](docs/inbound.md).
 
 ## Install
 
