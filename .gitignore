@@ -10,6 +10,8 @@ npm-debug.log*
 Thumbs.db
 coverage/
 *.tgz
+# 发布产物（zip / tgz / 校验和）按需生成，不进仓库
+dist/
 .idea/
 .vscode/
 # 本地运行时产生的东西：隧道地址、临时装进去的隧道客户端 / SDK、下载的二进制

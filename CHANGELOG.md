@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.4] — 2026-11-05
+
+打包出来能给别人用了——实测 `dsh plugin add <tgz>` 时踩到一个坑并修掉。
+
+### Fixed
+
+- **`optionalDependencies` 会让 `dsh plugin add` 报失败（其实装成功了）。**
+  实测：带 `@larksuiteoapi/node-sdk` 可选依赖时，pnpm 装完包后因 build-scripts
+  审批返回非 0，`dsh plugin` 于是报 `plugin command failed`，但 `node_modules` 里
+  文件是全的——用户会以为没装上。去掉可选依赖后同一命令 `688ms` 干净成功。
+  长连接需要 SDK 时改为显式安装（`loadSdk()` 会给出可照抄的命令）。
+
+### Added
+
+- 发布产物：`dist/*.tgz`（npm 包，105 KB）、`dist/*-source.zip`（源码快照）、
+  `dist/SHA256SUMS.txt`。`dist/` 已加入 `.gitignore`。
+
+### Notes
+
+- `dsh plugin add` 只负责把包装进 profile 的 `node_modules`，**不会**自动写
+  `cordis.patch.yml`；挂载仍需 GUI 插件页或手工 insert 一条（`dsh.bundle.patch`
+  由插件管理器消费）。
+
 ## [0.10.3] — 2026-11-05
 
 文档补齐，并且**用测试锁住不让它过期**。

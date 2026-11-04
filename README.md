@@ -41,29 +41,28 @@ session session-xxxx · D:\projects\日常
 
 ## Install
 
-The repository lives on Gitee: <https://gitee.com/zy230252/dsh-feishu-notify>
+**Whichever route you take, the profile must end up with an entry `id: feishu-notify`.**
+`dsh plugin add` only puts files into `node_modules`; it does not mount the plugin. Mount it from the
+GUI's Plugins page, or add the entry by hand (below).
+
+### From a `.tgz` package (recommended for end users)
 
 ```powershell
+dsh plugin --profile desktop add D:\Downloads\dsh-feishu-notify-0.10.4.tgz
+```
+
+Then enable it on the Plugins page, or add the entry manually as shown below.
+
+### From a source zip / with repository access
+
+```powershell
+# with repository access
 git clone https://gitee.com/zy230252/dsh-feishu-notify.git D:\tools\dsh-feishu-notify
+# or just unzip the release archive to D:\tools\dsh-feishu-notify
 ```
 
-A clone is source-only and needs no `npm install` (zero runtime dependencies); long-connection mode
-additionally wants the optional Feishu SDK — see [quickstart](docs/quickstart.md) step 5.
-
-### From the plugin manager (recommended)
-
-```powershell
-# or use the plugin_manager tool / the Plugins page in the GUI
-dsh plugin --profile <profile> add dsh-feishu-notify
-```
-
-The package ships a `dsh.bundle.patch`, so its entry (`id: feishu-notify`) is inserted into the profile automatically.
-
-### From this repository
-
-```powershell
-dsh plugin --profile <profile> add link:D:\path\to\dsh-feishu-notify
-```
+Source needs no `npm install` (zero runtime dependencies); long-connection mode additionally wants the
+Feishu SDK — see [quickstart](docs/quickstart.md) step 5.
 
 ### Manual patch (no package manager)
 

@@ -40,27 +40,26 @@ session session-xxxx · D:\projects\日常
 
 ## 安装
 
-仓库在 Gitee：<https://gitee.com/zy230252/dsh-feishu-notify>
+**不管用哪种方式装，最后都必须让 profile 里出现一条 `id: feishu-notify` 的条目**——
+`dsh plugin add` 只负责把文件装进 `node_modules`，不会自动挂载。挂载用 GUI 的插件页，或手工加条目（见下）。
+
+### 拿到 `.tgz` 包（推荐给使用者）
 
 ```powershell
+dsh plugin --profile desktop add D:\下载\dsh-feishu-notify-0.10.4.tgz
+```
+
+装完在 DSH 的插件页启用，或按下面「手工 patch」加一条。
+
+### 拿到源码 zip / 有仓库权限
+
+```powershell
+# 有仓库权限时
 git clone https://gitee.com/zy230252/dsh-feishu-notify.git D:\tools\dsh-feishu-notify
+# 或者直接解压 zip 到 D:\tools\dsh-feishu-notify
 ```
 
-克隆下来只有源码，零运行时依赖，直接可用（长连接模式需另装可选的飞书 SDK，见 [quickstart](docs/quickstart.md) 第 5 步）。
-
-### 走插件管理器（推荐）
-
-```powershell
-dsh plugin --profile <profile> add dsh-feishu-notify
-```
-
-包内自带 `dsh.bundle.patch`，会把自己的条目（`id: feishu-notify`）插进 profile。
-
-### 从源码仓库安装
-
-```powershell
-dsh plugin --profile <profile> add link:D:\path\to\dsh-feishu-notify
-```
+源码零运行时依赖，直接可用（长连接模式需另装飞书 SDK，见 [quickstart](docs/quickstart.md) 第 5 步）。
 
 ### 手工 patch（不装包管理器）
 
