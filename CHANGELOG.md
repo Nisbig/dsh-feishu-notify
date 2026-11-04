@@ -28,6 +28,8 @@ All notable changes to this project are documented here. The format follows
 - `docs/troubleshooting.md` 修正过期的「`maxChars` 最小 40」；`docs/channels.md` 补
   `includeDetails` 与「只发私聊」的做法。
 - `package.json` 的 `files` 增加 `CONTRIBUTING.md`、`SECURITY.md`、`scripts/gen-docs.mjs`。
+- 文档与测试里的示例路径从作者本机的 `D:\projects\日常` 换成中性的 `D:\projects\日常`；
+  `CONTRIBUTING.md` 增加「发布前自检」三条命令（扫真实 id、扫本机路径、扫被跟踪的 `.env`/日志）。
 
 ### Tests
 

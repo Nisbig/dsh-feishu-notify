@@ -77,6 +77,26 @@ scripts/             诊断/生成/迁移脚本（不是运行必需）
   **不要**在测试里读真实 `~/.dsh`（历史上因此挂过 21 个用例）；
 - 新增文件后记得 `after(closeAllServers)`，否则测试进程会挂住。
 
+## 发布前自检（别把本机数据带上去）
+
+推送前跑这三条，输出为空才推：
+
+```powershell
+# 1) 真实 id / 密钥有没有进过任何提交（含历史）
+git rev-list --all | ForEach-Object {
+  git grep -I -n -E 'cli_[a-z0-9]{14,}|oc_[0-9a-f]{20,}|ou_[0-9a-f]{20,}' $_ --
+}
+
+# 2) 本机绝对路径有没有写进文档或测试
+git grep -I -n -E '[A-Za-z]:[\\/]{1,2}(Users|home)' -- .
+
+# 3) 有没有 .env / 日志被跟踪
+git ls-files | Select-String -Pattern '\.env$|\.log$'
+```
+
+这个仓库的 `.gitignore` 已经排除 `.env`、`.env.*`、`*.log`、`tools/sdk/`、`tools/*.exe`；
+示例里的路径统一用 `D:\projects\...` 这类中性写法，**不要**把自己的目录结构写进文档或测试。
+
 ## 提交与 PR
 
 - 一个提交做一件事；提交信息用 `feat:` / `fix:` / `docs:` / `test:` / `chore:` 前缀；
