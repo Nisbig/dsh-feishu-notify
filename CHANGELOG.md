@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.3] — 2026-11-04
+
+### Fixed
+
+- **The settings page could 404 after a restart.** `webServer` is not guaranteed to
+  be registered before this plugin mounts; the one-shot `ctx.get('webServer')` guard
+  then bailed out permanently (observed live: `services.webServer: false`,
+  `webServer 不可用：仅提供通知功能，没有配置页`, `GET /plugins/feishu-notify → 404`).
+  The page now mounts through `ctx.inject(['webServer'], …)`, so it appears whenever
+  the service shows up; a host without `inject` still falls back to the old check.
+- New regression test for the deferred mount path.
+
 ## [0.3.2] — 2026-11-04
 
 No more false “needs you” alarms.

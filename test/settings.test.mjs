@@ -297,6 +297,22 @@ test('非法 JSON 请求体报 400', async () => {
   assert.match(res.json().error, /JSON/)
 })
 
+test('webServer 晚于插件注册时，配置页仍能挂上（ctx.inject 路径）', () => {
+  const webServer = fakeWebServer()
+  const mounted = fakeCtx({ roots: [{ id: 'root' }] })
+  const originalGet = mounted.ctx.get
+  const injected = []
+  // 模拟 cordis：服务就绪后回调；同时让 scope.get('webServer') 真的能取到
+  mounted.ctx.inject = (deps, callback) => {
+    injected.push(deps)
+    mounted.ctx.get = (service) => (service === 'webServer' ? webServer : originalGet(service))
+    callback(mounted.ctx)
+  }
+  apply(mounted.ctx, { uiPrefix: PREFIX })
+  assert.deepEqual(injected, [['webServer']], '应该通过 inject 等待 webServer')
+  assert.ok(webServer.routes.some((route) => route.path === PREFIX), 'inject 回调里应完成路由注册')
+})
+
 test('路由冲突时只记日志不崩溃', () => {
   const webServerStrict = {
     register() {
