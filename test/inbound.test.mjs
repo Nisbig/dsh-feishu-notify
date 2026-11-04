@@ -110,6 +110,14 @@ test('extractCommand：前缀匹配与裁剪', () => {
   assert.equal(extractCommand('#dsh', '#dsh'), '')
 })
 
+test('extractCommand：直发模式不需要前缀', () => {
+  const options = { requirePrefix: false }
+  assert.equal(extractCommand(' 跑测试 ', '#dsh', options), '跑测试')
+  assert.equal(extractCommand('#dsh 跑测试', '#dsh', options), '#dsh 跑测试', '直发时前缀只是普通文本')
+  assert.equal(extractCommand('   ', '#dsh', options), '')
+  assert.equal(extractCommand('', '#dsh', options), '')
+})
+
 test('authorize：默认全拒，白名单生效', () => {
   const off = resolveInbound({})
   assert.equal(authorize({ inbound: off, chatId: 'c', userId: 'u' }).ok, false)

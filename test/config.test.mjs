@@ -171,8 +171,12 @@ test('publicConfig 不泄漏任何密钥', () => {
 test('事件白名单与数值边界', () => {
   assert.deepEqual(resolveConfig({ events: ['completed', 'nonsense'] }).events, ['completed'])
   assert.deepEqual(resolveConfig({ events: [] }).events, DEFAULTS.events)
-  assert.equal(resolveConfig({ maxChars: 5 }).maxChars, 40)
-  assert.equal(resolveConfig({ maxChars: 99999 }).maxChars, 4000)
+  // maxChars：0 = 不截断，上限 20000
+  assert.equal(resolveConfig({ maxChars: 0 }).maxChars, 0)
+  assert.equal(resolveConfig({ maxChars: -5 }).maxChars, 0)
+  assert.equal(resolveConfig({ maxChars: 200 }).maxChars, 200)
+  assert.equal(resolveConfig({ maxChars: 99999 }).maxChars, 20000)
+  assert.equal(resolveConfig({}).maxChars, 0, '默认不截断')
   assert.equal(resolveConfig({ timeoutMs: 10 }).timeoutMs, 1000)
   assert.equal(resolveConfig({ uiPrefix: '/plugins/x/' }).uiPrefix, '/plugins/x')
   assert.equal(resolveConfig({ uiPrefix: 'plugins/x' }).uiPrefix, DEFAULTS.uiPrefix)
