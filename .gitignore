@@ -12,7 +12,8 @@ coverage/
 *.tgz
 .idea/
 .vscode/
-# 本地运行时产生的东西：隧道地址、临时装进去的隧道客户端、下载的二进制
+# 本地运行时产生的东西：隧道地址、临时装进去的隧道客户端 / SDK、下载的二进制
 tools/.tunnel-url.txt
 tools/lt/
+tools/sdk/
 tools/*.exe
