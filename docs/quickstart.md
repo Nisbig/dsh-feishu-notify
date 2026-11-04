@@ -1,0 +1,180 @@
+# 从零配置（把项目拉下来之后照这个做）
+
+目标：**在飞书里收到 DSH 的任务完成提示**，可选再做到「在飞书里发消息让 DSH 干活」。
+全程只改两处：profile 里的一个 YAML 条目、和一个 `.env` 文件。
+
+> 只想要「发通知」的话，第 5 步的 SDK 可以完全跳过，5 分钟能跑通。
+> 想「双向对话」用长连接，也不需要公网地址、不用开隧道。
+
+---
+
+## 0. 先确认环境
+
+| 需要 | 说明 |
+|---|---|
+| DSH 桌面版 | 能打开 GUI（配置页就跑在它的本地 web 服务上） |
+| Node ≥ 20 | DSH 自带运行时，一般不用单独装 |
+| 飞书账号 | 能进 [开放平台](https://open.feishu.cn/app) 创建「企业自建应用」（个人版飞书也可以） |
+
+---
+
+## 1. 拿到代码
+
+```powershell
+git clone <仓库地址> dsh-feishu-notify
+```
+
+放在**任意目录**，但**不要**放进 `~/.dsh/profiles/` 里面（profile 目录会被 DSH 改写）。
+
+---
+
+## 2. 挂到 DSH 的 profile
+
+先找到你的 profile 名（默认 `desktop`）：
+
+```powershell
+dir $HOME\.dsh\profiles
+```
+
+### 方式 A：插件管理器
+
+```powershell
+dsh plugin --profile desktop add link:D:\tools\dsh-feishu-notify
+```
+
+### 方式 B：手工改 patch（最通用，推荐排查时用）
+
+在 `~/.dsh/profiles/desktop/cordis.patch.yml` **末尾**追加：
+
+```yaml
+- insert:
+    - id: feishu-notify
+      name: 'D:\tools\dsh-feishu-notify\lib\index.js'
+```
+
+三个必须注意的点：
+
+1. `name` 要指向 **`lib/index.js` 这个文件**，不是插件目录。
+2. 路径里有**中文或空格**时，用 file URL 更保险（空格写 `%20`，中文按 UTF-8 百分号编码）：
+   ```yaml
+   name: 'file:///D:/my%20tools/dsh-feishu-notify/lib/index.js'
+   ```
+3. 同一个 profile 里**只能有一条** `id: feishu-notify`，重复会挂两个实例、通知发两遍。
+
+改完**重启 DSH**（源码按文件 URL 缓存，改路径/换版本都必须重启）。
+
+---
+
+## 3. 在飞书开放平台建一个自建应用（一次性，约 5 分钟）
+
+1. 打开 <https://open.feishu.cn/app> → **创建企业自建应用**。
+2. 左侧「添加应用能力」→ 开启 **机器人**。
+3. 「权限管理」→ 至少勾这些：
+
+   | 权限 | 用途 |
+   |---|---|
+   | `im:message` | 接收消息（双向模式必需） |
+   | `im:message:send_as_bot` | 以机器人身份发消息（应用机器人模式必需） |
+   | `im:message.group_at_msg:readonly` | 可选：接收**群里 @机器人**的消息（只私聊可不加） |
+   | `im:chat:readonly` | 可选：配置页列出「机器人所在的群」 |
+
+   ⚠️ 权限勾完必须**创建版本 → 发布**，否则不生效（会看到 `code=99991672`）。
+4. 「事件与回调」→ **订阅方式选「使用长连接接收事件」**（不要选「发送至开发者服务器」）。
+5. 「事件与回调」→ 添加事件 **`im.message.receive_v1`**（接收消息）。
+6. 「凭证与基础信息」→ 抄下 **App ID**（`cli_` 开头）和 **App Secret**。
+
+> 只用「发通知」的话，第 4、5 步可以先跳过；但要记住：**群自定义机器人 webhook 是单向的**，收不到任何消息。
+
+---
+
+## 4. 把密钥写进 `.env`（不要写进 YAML）
+
+新建 `~/.dsh/dsh-feishu-notify.env`：
+
+```bash
+DSH_NOTIFY_FEISHU_ENABLED=true
+DSH_NOTIFY_FEISHU_USE_APP_BOT=true
+DSH_NOTIFY_FEISHU_APP_ID=cli_xxxxxxxx
+DSH_NOTIFY_FEISHU_APP_SECRET=xxxxxxxxxxxxxxxx
+
+# 可选：接收指令（双向）。先开着 dryRun 看解析对不对，再关。
+DSH_NOTIFY_INBOUND_ENABLED=true
+DSH_NOTIFY_INBOUND_MODE=ws
+DSH_NOTIFY_INBOUND_DRY_RUN=true
+# 白名单：不填就拒绝一切指令
+DSH_NOTIFY_INBOUND_ALLOWED_CHATS=oc_xxxxxxxx
+```
+
+规则（很重要）：
+
+- 环境变量**优先于** YAML；被它接管的字段在配置页会显示 `.env` 徽标并锁定，保存时不会写回 YAML —— 所以**密钥永远不会落进 patch 文件**。
+- 想用群自定义机器人 webhook 发消息（不是应用机器人），就写 `DSH_NOTIFY_FEISHU_WEBHOOKS=https://open.feishu.cn/open-apis/bot/v2/hook/xxx` 并把 `USE_APP_BOT` 去掉。
+- 完整变量清单：页面上「下载 .env 模板」，或看 [.env.example](../.env.example)。
+- 改完 `.env` 要**重启 DSH**。
+
+---
+
+## 5. 只有「长连接接收」需要：装飞书 SDK
+
+飞书官方 SDK 是**可选依赖**，没装也不影响发通知和公网回调。
+
+```powershell
+cd D:\tools\dsh-feishu-notify
+npm i @larksuiteoapi/node-sdk
+```
+
+（或者沿用仓库里的独立目录：`pnpm --dir tools/sdk add @larksuiteoapi/node-sdk --registry https://registry.npmmirror.com`）
+
+两种路径插件都会自动找，找不到时日志会直接告诉你缺什么、怎么装。
+
+---
+
+## 6. 打开配置页
+
+DSH GUI **每次启动端口都会变**。在 GUI 里打开插件页，或者按下面这个规律试：
+
+```
+http://127.0.0.1:<当前端口>/plugins/feishu-notify
+```
+
+页面里按顺序做四件事：
+
+1. **① 通知发到哪个会话** —— 先在飞书里**私聊机器人发一句话**（飞书没有「列出全部私聊」的接口，只有聊过的会话才会被插件记住），然后点「刷新列表」，把那个「单聊」加进来。
+2. **② 接收方式** —— 只发通知 / 长连接 / 公网 URL 回调，三选一。
+3. **③ 允许哪些会话下指令** —— 点「与推送目标一致」最省事；留空 = 拒绝所有指令。
+4. 点 **保存并生效**，再点 **给选中的发测试**。
+
+---
+
+## 7. 怎么确认真的成了
+
+| 检查点 | 期望看到 |
+|---|---|
+| 页面「最近发送日志」 | `chat-test 已发送 -> oc_xxx`、`message_id=om_xxx` |
+| `<插件目录>/notify.log`（如果配了 `logFile`） | `feishu-notify 0.10.1 ready`、`配置页: /plugins/feishu-notify`、`长连接：已发起连接`、`限流：每个会话每分钟 6 条` |
+| 飞书 | 收到一张卡片 |
+| 双向模式 | 私聊机器人发一句话 → DSH 会话里出现这条指令，日志有 `ws：已提交指令到会话 session-xxx` |
+
+---
+
+## 8. 常见错误对照表
+
+| 现象 | 原因 / 修法 |
+|---|---|
+| 配置页 404 | 插件没挂上：`name` 路径写错、`id` 重复、或者改完没重启 DSH |
+| 页面能开但字段发灰 | 那个字段被 `.env` 接管了，去 `.env` 改 |
+| `code=230002 Bot/User can NOT be out of the chat` | 机器人被移出群了；换私聊或重新拉进群 |
+| `code=19024` | 用的是群自定义机器人且开了「自定义关键词」；把 `titlePrefix` 设成那个关键词 |
+| `code=99991672` / `41050` | 应用缺权限，或者权限勾了但**没发布版本** |
+| 长连接收不到事件 | 订阅方式没选「长连接」，或 `im.message.receive_v1` 没加，或 SDK 没装 |
+| 填了 id 还是发不出去 | 要填 `chat_id`（`oc_` 开头），不是 `open_id`（`ou_` 开头） |
+| 通知一条都没发 | 渠道 `enabled` 没开；或 `events` 里没勾 `completed`；看日志里的 `已启用但未配置` |
+
+---
+
+## 9. 安全与提交注意事项
+
+- **不要**把 `~/.dsh/dsh-feishu-notify.env`、profile 的 `cordis.patch.yml`、`notify.log` 提交到 git —— 里面有密钥和你自己的 `chat_id`（仓库的 `.gitignore` 已经排除了 `.env*`、`*.log`）。
+- `~/.dsh/dsh-feishu-notify.chats.json` 只存会话 id、名字、类型，不含消息内容，但它属于**本机数据**，同样别上传。
+- 配置页只接受**回环地址**访问；不要把 DSH 端口暴露到不可信网络（页面能改全部配置）。
+- 直发模式（`requirePrefix: false`）+ 白名单里只有你自己的情况下，任何一句话都会被执行；先开 `dryRun` 跑通再关。

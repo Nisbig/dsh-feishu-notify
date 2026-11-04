@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.2] — 2026-11-05
+
+Onboarding for anyone who just clones the repository.
+
+### Added
+
+- **`docs/quickstart.md`** — 从零配置：环境 → 挂 profile → 飞书后台建应用与权限 →
+  写 `.env` → 页面点选 → 验证 → 错误对照表 → 不该提交什么。两个 README 顶部都已链接。
+- `@larksuiteoapi/node-sdk` is now an **optional dependency**, so `npm i` in the plugin
+  directory makes long-connection mode work; npm failure does not break push-only use.
+
+### Fixed
+
+- `loadSdk()` used to look only at `tools/sdk/` — which is gitignored, so a fresh clone hit
+  `找不到飞书 SDK` even after `npm i`. It now tries the explicit entry, `tools/sdk`, the
+  plugin's own `node_modules`, and finally plain package-name resolution; the error message
+  lists every path it tried plus the two install commands.
+- `package.json` description had a mojibake em dash left over from a PowerShell rewrite.
+
+### Tests
+
+- 171 tests (was 168): SDK candidate ordering/dedup, first-existing-path resolution, and the
+  install-hint error message.
+
 ## [0.10.1] — 2026-11-05
 
 The inbound rate limit is configurable, including "no limit".

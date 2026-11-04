@@ -2,7 +2,9 @@
 
 DSH（DeepSeek Harness）每轮对话结束时，向**飞书群自定义机器人**推送任务完成提示；自带网页配置页，不用手改 YAML。
 
-[English](README.md) · MIT · Node ≥ 20 · 零运行时依赖
+[English](README.md) · MIT · Node ≥ 20 · 零运行时依赖（长连接模式可选装飞书官方 SDK）
+
+**第一次用？直接看 [从零配置（quickstart）](docs/quickstart.md)**：环境 → 挂 profile → 飞书后台建应用 → 写 `.env` → 页面里点选，一步步来。
 
 ```
 ✅ 任务完成 · 日常
@@ -58,6 +60,10 @@ dsh plugin --profile <profile> add link:D:\path\to\dsh-feishu-notify
 ```
 
 `name` 支持绝对路径、file URL 或包名。
+
+> 三个常见坑（详见 [docs/quickstart.md](docs/quickstart.md)）：
+> `name` 必须指向 **`lib/index.js` 文件**，不是目录；路径含中文/空格时用 file URL（空格写 `%20`）；
+> 同一 profile 里只能有一条 `id: feishu-notify`，改完要重启 DSH。
 
 ## 配置
 

@@ -2,7 +2,9 @@
 
 Send a Feishu (Lark) group-bot message when a [DSH (DeepSeek Harness)](https://github.com/deepseek-ai/deepseek-harness) session finishes a turn — with a built-in web settings page that needs no YAML editing.
 
-[中文说明](README.zh.md) · MIT · Node ≥ 20 · zero runtime dependencies
+[中文说明](README.zh.md) · MIT · Node ≥ 20 · zero runtime dependencies (the long-connection mode optionally uses Feishu's official SDK)
+
+**First time here? Read [setup from scratch (quickstart)](docs/quickstart.md)** — environment → profile entry → Feishu app → `.env` → point-and-click page.
 
 ```
 ✅ 任务完成 · 日常
@@ -60,6 +62,10 @@ Append to `~/.dsh/profiles/<profile>/cordis.patch.yml`:
 ```
 
 Any absolute path, file URL, or package name is accepted as `name`.
+
+> Three traps (details in [docs/quickstart.md](docs/quickstart.md)): `name` must point at the
+> **`lib/index.js` file**, not the directory; with non-ASCII characters or spaces prefer a file URL
+> (`%20` for spaces); and a profile may contain only one `id: feishu-notify`. Restart DSH afterwards.
 
 ## Configure
 
