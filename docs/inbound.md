@@ -36,6 +36,48 @@ https://<隧道>/plugins/feishu-notify/callback
 Agent.followup(createUserMessage(...))  →  目标会话开跑
 ```
 
+## 怎么把回调地址暴露出去
+
+DSH 只监听回环地址，所以必须有隧道。**不要直接把 DSH 端口挂出去**——配置页能改全部配置。
+正确做法是让隧道只指向一个「只放行回调路径」的网关：
+
+```powershell
+# 1) 本机网关：只转发 /plugins/feishu-notify/callback，其余 404
+node scripts/public-gateway.mjs --port 8787 --target <DSH 端口>
+
+# 2) 隧道（三选一）
+#  A. cloudflared（推荐，需要能访问 github.com 下载 exe）
+node scripts/install-cloudflared.mjs
+tools/cloudflared.exe tunnel --url http://127.0.0.1:8787
+
+#  B. serveo（零安装，用系统自带 ssh；免费版域名随机、断开即失效）
+ssh -o StrictHostKeyChecking=no -R 80:127.0.0.1:8787 serveo.net
+
+#  C. ngrok（需要账号 authtoken）
+ngrok http 8787
+```
+
+隧道会打印一个 `https://xxxx` 地址，把它拼上路径填进飞书事件订阅：
+
+```
+https://xxxx/plugins/feishu-notify/callback
+```
+
+验证（三件事都对才算通）：
+
+```powershell
+node scripts/probe-gateway.mjs https://xxxx
+#   callback(challenge) → 200 {"challenge":"probe"}   （说明插件已启用并可接收）
+#   blocked? /plugins/feishu-notify → 404 not found    （网关挡住了配置页）
+#   blocked? /                     → 404 not found
+```
+
+注意：
+
+- 隧道 URL 是公开的，Encrypt Key 必须配，否则任何人都能伪造请求；白名单也必须配。
+- 免费隧道随时可能断（serveo/localtunnel），断了要重新填事件订阅地址。
+- 本插件**不负责**守护隧道进程；长期使用建议用 cloudflared 命名隧道 + 服务化。
+
 ## 安全模型（默认全关）
 
 | 开关 | 默认 | 含义 |

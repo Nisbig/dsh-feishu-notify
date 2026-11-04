@@ -283,6 +283,15 @@ test('非回环地址一律 403', async () => {
   assert.equal(res.state.status, 403)
 })
 
+test('带代理/隧道头的请求被拒绝（配置页不能经隧道访问）', async () => {
+  const { route } = mount()
+  for (const header of ['x-forwarded-for', 'cf-connecting-ip', 'x-real-ip']) {
+    const res = await request(route, { url: PREFIX, headers: { [header]: '203.0.113.9' } })
+    assert.equal(res.state.status, 403, header)
+    assert.match(res.json().error, /代理或隧道/)
+  }
+})
+
 test('未知路径 404，错误方法 405', async () => {
   const { route } = mount()
   assert.equal((await request(route, { url: `${PREFIX}/api/nope` })).state.status, 404)

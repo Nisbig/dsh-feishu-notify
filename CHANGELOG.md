@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.1] — 2026-11-04
+
+Tunnel hardening and the tooling to stand one up without exposing the settings page.
+
+### Added
+
+- `scripts/public-gateway.mjs`: a tiny loopback reverse proxy that forwards **only**
+  `/plugins/feishu-notify/callback` to DSH and answers 404 for everything else, so a
+  public tunnel cannot reach the settings page.
+- `scripts/install-cloudflared.mjs`: downloads the single-file binary via `fetch`
+  (this machine's PowerShell HTTPS is broken, and github.com itself times out here).
+- `scripts/probe-gateway.mjs`: verifies both halves — callback reachable, settings
+  page blocked — through a local or public base URL.
+
+### Fixed
+
+- The settings page now rejects any request carrying `x-forwarded-for`,
+  `cf-connecting-ip` or `x-real-ip`. A tunnel makes the peer address look like
+  127.0.0.1, so the loopback check alone no longer proved "local".
+- 138 tests (was 137).
+
 ## [0.5.0] — 2026-11-04
 
 Optional inbound: drive DSH by `@`-mentioning the bot in Feishu. **Off by default.**
