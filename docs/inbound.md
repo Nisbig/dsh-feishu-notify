@@ -36,7 +36,26 @@ https://<隧道>/plugins/feishu-notify/callback
 Agent.followup(createUserMessage(...))  →  目标会话开跑
 ```
 
-## 怎么把回调地址暴露出去
+## 两种接收方式
+
+| 方式 | 需要公网地址 | 飞书后台选 | 适用 |
+|---|---|---|---|
+| `mode: ws`（推荐） | **不需要** | 事件与回调 → 订阅方式 → **使用长连接接收事件** | 本机/内网/NAT 后面；插件主动连飞书 |
+| `mode: webhook` | 需要（隧道 + 网关） | 发送至开发者服务器 + 请求地址 | 有稳定公网域名时 |
+
+长连接模式用官方 `@larksuiteoapi/node-sdk` 的 `WSClient` + `EventDispatcher`，SDK 负责解密与验签：
+
+```powershell
+pnpm --dir tools/sdk add @larksuiteoapi/node-sdk --registry https://registry.npmmirror.com
+node scripts/probe-ws.mjs      # 用 .env 的凭据连 20 秒，打印连接状态
+```
+
+日志出现 `连接状态: {"state":"connected"}` 即握手成功；之后在群里 @ 机器人就能收到事件。
+
+> 实测（2026-11）：本机 `github.com` 不可达、serveo 免费版 10 分钟过期、localtunnel 对 POST 返回
+> 408/502 且客户端会静默退出——公网回调这条路在本机不稳定，改用长连接后一次握手成功。
+
+## 怎么把回调地址暴露出去（仅 webhook 模式需要）
 
 DSH 只监听回环地址，所以必须有隧道。**不要直接把 DSH 端口挂出去**——配置页能改全部配置。
 正确做法是让隧道只指向一个「只放行回调路径」的网关：
