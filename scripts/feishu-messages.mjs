@@ -65,4 +65,6 @@ for (const item of items) {
 }
 console.log('\n发送者统计：')
 for (const [key, count] of senders) console.log(`  ${key} → ${count} 条`)
-console.log('\n本应用的机器人 open_id 是 ou_00000000000000000000000000000000；如果上面的 app 发送者不是它，说明群里还有别的机器人。')
+// 本应用机器人自己的 open_id 从凭据里取，不写死（避免把本机 tenant 的 id 带进仓库）
+const self = process.env.DSH_NOTIFY_SELF_OPEN_ID ?? '<本应用机器人的 open_id>'
+console.log(`\n本应用的机器人 open_id 是 ${self}；如果上面的 app 发送者不是它，说明群里还有别的机器人。`)
