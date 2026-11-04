@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.1] — 2026-11-04
+
+### Fixed
+
+- `compatSnapshot is not defined` in the boot log: moving the settings page into
+  `mountSettingsPage()` in 0.3.3 also moved that helper out of reach, so the
+  startup self-check line was lost (live log evidence). The helper now lives at
+  `apply` scope again, shared by the boot log and `/api/state`.
+- 0.4.0's test run had been polluted by the developer's real
+  `~/.dsh/dsh-feishu-notify.env`; tests now isolate `DSH_HOME` and clear
+  `DSH_NOTIFY_*` on load (this is what turned 21 cases red).
+
 ## [0.4.0] — 2026-11-04
 
 Secrets move out of the profile patch into `.env`.
