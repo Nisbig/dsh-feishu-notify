@@ -184,3 +184,11 @@ test('需要处理的提醒开关', () => {
   assert.equal(resolveConfig({ notifyUserQuestions: false }).notifyUserQuestions, false)
   assert.equal(resolveConfig({ notifyGoalBlocked: 'yes' }).notifyGoalBlocked, false)
 })
+
+test('提醒宽限期有默认值与上下限', () => {
+  assert.equal(resolveConfig({}).actionGraceMs, 1200)
+  assert.equal(resolveConfig({ actionGraceMs: 0 }).actionGraceMs, 0)
+  assert.equal(resolveConfig({ actionGraceMs: -5 }).actionGraceMs, 0)
+  assert.equal(resolveConfig({ actionGraceMs: 999999 }).actionGraceMs, 10000)
+  assert.equal(resolveConfig({ actionGraceMs: 'x' }).actionGraceMs, 1200)
+})

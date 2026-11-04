@@ -102,6 +102,7 @@ channels:
 | `notifyApprovals` | `true` | 工具授权请求时推 `🔐 等待你确认` |
 | `notifyUserQuestions` | `true` | Agent 调用 `ask_user_question` 时推 `❓ 等待你回答`（附问题正文） |
 | `notifyGoalBlocked` | `false` | 目标进入 `blocked` 时推 `⛔ 目标受阻` |
+| `actionGraceMs` | `1200` | 「需要你处理」的宽限期：审批 `asked` 后、提问 `tool/call` 后若这么快就有结果（`decided` / `tool/result`），就不推送——避免“其实已经处理完”的假警报。设 `0` 表示立即推送 |
 | `notifySubagents` | `false` | 是否也通知子 agent |
 | `minDurationMs` | `0` | 短于该毫秒数的轮次不通知 |
 | `format` | `card` | `card` 富文本 / `text` 纯文本（各渠道按自己的能力映射） |

@@ -1,15 +1,17 @@
 /**
  * 端到端测试：用当前源码（不经过桌面端进程里缓存的旧模块）驱动一次真实投递。
  *
- *   node scripts/e2e-live.mjs                  # 只发“任务完成”一条
- *   node scripts/e2e-live.mjs --with-approval   # 再补一条“等待你确认”
+ *   node scripts/e2e-live.mjs
  *
- * 会真的往配置里的飞书群发消息。
+ * 只发一条**真实的**「任务完成」通知，会真的往配置里的飞书群发消息。
+ *
+ * 注意：这里**不会**伪造 `approval/asked` 之类的“需要你处理”事件。
+ * 以前为了看卡片样式造过一次假审批，结果群里收到一条其实没事的“等待你确认”——
+ * 那种误导不应该出现在测试脚本里。
  */
 import fs from 'node:fs'
 import { apply, VERSION } from '../lib/index.js'
 
-const withApproval = process.argv.includes('--with-approval')
 const patchPath = `${process.env.USERPROFILE ?? ''}\\.dsh\\profiles\\desktop\\cordis.patch.yml`
 
 // 从 profile patch 里捞出真实 webhook / secret（简易解析，够测试用）
@@ -72,11 +74,6 @@ emit({ type: 'user/message', time: Date.now() - 41900, data: { content: [{ type:
 emit({ type: 'tool/call', time: Date.now() - 30000, data: { turn: 1, step: 1, callId: 'c1', name: 'pwsh', arguments: '{}' } })
 emit({ type: 'assistant/message', time: Date.now() - 1000, data: { turn: 1, step: 2, message: { content: [{ type: 'text', text: '这是由 scripts/e2e-live.mjs 直接驱动源码发出的测试消息。' }] } } })
 emit({ type: 'turn/end', time: Date.now(), data: { turn: 1, reason: { kind: 'completed' } } })
-
-if (withApproval) {
-  await new Promise((resolve) => setTimeout(resolve, 800))
-  emit({ type: 'approval/asked', time: Date.now(), data: { id: `e2e-${Date.now()}`, toolName: 'pwsh', reason: '端到端测试：这条“等待你确认”是真的审批提醒样式' } })
-}
 
 await new Promise((resolve) => setTimeout(resolve, 2500))
 console.log(`done：共触发 ${deliveries} 次真实投递`)

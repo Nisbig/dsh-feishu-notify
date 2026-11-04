@@ -4,6 +4,32 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] — 2026-11-04
+
+No more false “needs you” alarms.
+
+### Fixed
+
+- Approval pings are now scheduled behind a grace window (`actionGraceMs`, default
+  1200 ms) and **cancelled** when `approval/decided` for the same id arrives first.
+  Approvals that the GUI (or policy) resolves instantly no longer produce a
+  “🔐 等待你确认” card after the fact.
+- Question pings get the same treatment: `ask_user_question` notification is
+  cancelled if the tool's result (`tool/result` with that `callId`) lands inside
+  the grace window, i.e. you already answered.
+- `scripts/e2e-live.mjs` no longer synthesises an `approval/asked` event. A test
+  script that fabricates “waiting for you” messages is exactly the kind of noise
+  this plugin should not produce; it now only sends a real turn-completion card.
+
+### Added
+
+- `actionGraceMs` config (0–10000 ms, `0` = send immediately) documented in both
+  READMEs, plus a troubleshooting entry for “got a needs-you card but nothing is
+  pending”.
+- 5 more tests (100 total): fast-decided approval, slow approval still notifies,
+  late `decided` does not duplicate, fast-answered question is cancelled, and the
+  grace-window bounds.
+
 ## [0.3.1] — 2026-11-04
 
 Documentation pass: the caveats that were only discussed in chat are now written down.

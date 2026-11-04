@@ -105,6 +105,7 @@ channels:
 | `notifyApprovals` | `true` | Push `🔐 等待你确认` when a tool needs approval. |
 | `notifyUserQuestions` | `true` | Push `❓ 等待你回答` with the question text when the agent calls `ask_user_question`. |
 | `notifyGoalBlocked` | `false` | Push `⛔ 目标受阻` when a goal enters `blocked`. |
+| `actionGraceMs` | `1200` | Grace window for “needs you” pings: if an approval is `decided` (or a question's `tool/result` lands) within this many ms, nothing is sent — no “waiting for you” card for something already handled. `0` sends immediately. |
 | `notifySubagents` | `false` | Also notify child-agent turns. |
 | `minDurationMs` | `0` | Skip turns shorter than this. |
 | `format` | `card` | `card` (rich) or `text`; each channel maps it to its own format. |

@@ -51,6 +51,21 @@ compat: {"plugin":"0.1.1","node":"v24.21.0","listens":"session/event → turn/en
 | `令牌无效，请刷新页面` | 插件被 HMR 重载后令牌变了 | 刷新页面再保存 |
 | `Configuration for "feishu-notify" is overridden by a home patch or command-line overlay` | 更高优先级的 patch（`~/.dsh/cordis.patch.yml` 或 `--patch`）也在配置这个条目 | 去掉上层覆盖，或改到那层配置 |
 
+## 收到了「需要你处理」，但其实没事
+
+先看卡片正文和 host 日志，三种情况：
+
+| 现象 | 原因 | 处理 |
+|---|---|---|
+| 🔐 卡片正文写着“端到端测试”“测试”之类字样 | 是 `scripts/e2e-live.mjs` 早期版本伪造的审批事件（该分支已删除） | 忽略；用当前脚本重测不会再有 |
+| 🔐 卡片指向的审批，你其实在 GUI 里秒点过了 | 0.3.1 之前没有宽限期，`asked` 一到就发 | 升级到 0.3.2+，默认 `actionGraceMs: 1200`：宽限期内已 `decided` 就不发 |
+| ❓ 卡片的问题你早就答完了 | 同上，提问也没有宽限期 | 0.3.2+ 宽限期内出现 `tool/result`（该 callId）就取消推送 |
+| ⛔「目标受阻」但目标明明在跑 | 你开了 `notifyGoalBlocked`，而 goal 进入过 `blocked` 状态 | 关掉该开关，或检查是不是轮次上限/手动暂停 |
+
+如果卡片里的 session id 不是你的会话，说明有别的会话（或子 agent）触发的——审批/提问提醒刻意不受 `notifySubagents` 限制。
+
+想彻底不发这类提醒：配置页把「需要你处理的提醒」三个开关都取消勾选，保存即可（只保留轮次结束的通知）。
+
 ## 子 agent 也在发 / 反而不发
 
 - 默认只通知根会话（`ctx.get('agents').roots()`）。
