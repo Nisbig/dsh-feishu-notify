@@ -1,6 +1,6 @@
 {
   "name": "dsh-feishu-notify",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Feishu (Lark) group-bot notifications when a DSH session finishes a turn, with a built-in web settings page.",
   "type": "module",
   "main": "lib/index.js",

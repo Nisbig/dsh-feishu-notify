@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] — 2026-11-04
+
+Notifications for events that need the user, not just finished turns.
+
+### Added
+
+- **`🔐 等待你确认`** on `approval/asked`: tool-approval / sandbox-escalation requests
+  now push a card with the tool name and the reason, so you can act without staring
+  at the window. Deduplicated per approval id.
+- **`❓ 等待你回答`** when the agent calls `ask_user_question`: the card carries the
+  question text (first question, or “N 个问题待回答”).
+- **`⛔ 目标受阻`** when a goal enters `blocked` (opt-in via `notifyGoalBlocked`),
+  with the block reason.
+- New config fields `notifyApprovals` / `notifyUserQuestions` / `notifyGoalBlocked`
+  plus three toggles in the settings page. Action pings ignore `minDurationMs` and
+  the subagent filter — a subagent approval still needs a human.
+- 12 more tests (77 total).
+
 ## [0.1.1] — 2026-11-04
 
 Hosted-API hardening, so a DSH upgrade degrades loudly instead of silently.

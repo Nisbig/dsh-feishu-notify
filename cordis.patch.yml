@@ -10,6 +10,10 @@
         secret: ''
         # 需要通知的 turn/end 原因：completed / error / blocked / aborted / max-tokens / interrupted / forked
         events: [completed, error, blocked]
+        # 需要用户处理的提醒：审批请求 / Agent 提问 / 目标受阻
+        notifyApprovals: true
+        notifyUserQuestions: true
+        notifyGoalBlocked: false
         # 是否也通知子 agent 的轮次。
         notifySubagents: false
         # 短于该毫秒数的轮次不通知（0 = 不限制）。

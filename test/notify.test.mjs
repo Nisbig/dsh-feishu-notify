@@ -6,13 +6,19 @@ import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import {
   REASONS,
+  ACTIONS,
   clip,
   durationText,
   projectName,
   describe,
+  describeAction,
   buildCardMessage,
   buildTextMessage,
   buildMessage,
+  buildActionCard,
+  buildActionText,
+  buildActionMessage,
+  extractQuestion,
   feishuSign,
   postToFeishu,
   messageText,
@@ -173,4 +179,43 @@ test('响应不是 JSON 但 2xx 也算成功', async () => {
 test('原因映射覆盖全部事件', async () => {
   const { EVENT_KINDS } = await import('../lib/config.js')
   for (const kind of EVENT_KINDS) assert.ok(REASONS[kind], `缺少 ${kind} 的样式`)
+})
+
+test('需要处理的提醒：卡片结构', () => {
+  const info = describeAction({ kind: 'approval', state: state(), detail: '需要 danger-full-access', extra: '工具 pwsh', endTime: 5000 })
+  const message = buildActionCard(info)
+  assert.equal(message.msg_type, 'interactive')
+  assert.equal(message.card.header.template, 'orange')
+  assert.match(message.card.header.title.content, /🔐 等待你确认 · 日常/)
+  const body = message.card.elements[0].text.content
+  assert.match(body, /\*\*需要你处理\*\*：需要 danger-full-access/)
+  assert.match(body, /\*\*线索\*\*：工具 pwsh/)
+  assert.match(message.card.elements.at(-1).elements[0].content, /session session-test/)
+})
+
+test('需要处理的提醒：三类样式', () => {
+  assert.equal(ACTIONS.approval.emoji, '🔐')
+  assert.equal(ACTIONS.question.emoji, '❓')
+  assert.equal(ACTIONS.goalBlocked.emoji, '⛔')
+  const text = buildActionText(describeAction({ kind: 'question', state: state(), detail: '要覆盖吗？', endTime: 5000 }))
+  assert.equal(text.msg_type, 'text')
+  assert.match(text.content.text, /❓ 等待你回答 · 日常/)
+  assert.match(text.content.text, /要覆盖吗/)
+})
+
+test('buildActionMessage 按 format 选择', () => {
+  const info = describeAction({ kind: 'goalBlocked', state: state(), detail: '轮次上限', endTime: 5000 })
+  assert.equal(buildActionMessage({ format: 'text' }, info).msg_type, 'text')
+  assert.equal(buildActionMessage({ format: 'card' }, info).msg_type, 'interactive')
+})
+
+test('从工具参数里抽问题', () => {
+  assert.equal(extractQuestion(JSON.stringify({ questions: [{ question: '继续吗？' }] })), '继续吗？')
+  assert.equal(extractQuestion(JSON.stringify({ question: '选哪个？' })), '选哪个？')
+  assert.equal(extractQuestion(JSON.stringify({ questions: [{ header: '确认' }, { header: '范围' }] })), '确认')
+  assert.equal(extractQuestion(JSON.stringify({ questions: [{}, {}] })), '2 个问题待回答')
+  assert.equal(extractQuestion('{}'), '')
+  assert.equal(extractQuestion('not json'), '')
+  assert.equal(extractQuestion(undefined), '')
+  assert.equal(extractQuestion(JSON.stringify({ question: 'x'.repeat(300) })).endsWith('…'), true)
 })

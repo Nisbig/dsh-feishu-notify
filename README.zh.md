@@ -20,6 +20,7 @@ session session-xxxx · D:\projects\日常
 
 - **自带配置页** `/plugins/feishu-notify`：填 webhook、勾选要通知的结果、一键发测试卡片、看发送日志。保存走 DSH 的 `configEditor`，写进 profile patch 并由 HMR 即时生效，**不用重启**。
 - **不止“成功”一种结果**：`completed` / `error` / `blocked` / `aborted` / `max-tokens` / `interrupted` / `forked`，各有图标、文案与卡片配色。
+- **需要你处理时也会提醒**：工具调用等授权（`🔐 等待你确认`）、Agent 用 `ask_user_question` 提问（`❓ 等待你回答`，卡片里直接带问题正文）、目标受阻（`⛔ 目标受阻`，需手动开启）。这三类不受「最短耗时」限制，也不因子 agent 过滤而漏掉。
 - **卡片或纯文本**：项目、任务、耗时、工具调用次数、最终回答摘要、session id。
 - **支持加签**：开了「签名校验」的机器人走 HMAC-SHA256 签名。
 - **不刷屏**：默认不通知子 agent 的轮次；`minDurationMs` 可丢弃过短的轮次。
@@ -75,6 +76,9 @@ http://127.0.0.1:<dsh 端口>/plugins/feishu-notify
 | `webhook` | `[]` | 一个或多个机器人地址；空 = 空转（只剩配置页） |
 | `secret` | `''` | 加签密钥；空 = 不加签 |
 | `events` | `[completed, error, blocked]` | 哪些 `turn/end` 原因要通知 |
+| `notifyApprovals` | `true` | 工具授权请求时推 `🔐 等待你确认` |
+| `notifyUserQuestions` | `true` | Agent 调用 `ask_user_question` 时推 `❓ 等待你回答`（附问题正文） |
+| `notifyGoalBlocked` | `false` | 目标进入 `blocked` 时推 `⛔ 目标受阻` |
 | `notifySubagents` | `false` | 是否也通知子 agent |
 | `minDurationMs` | `0` | 短于该毫秒数的轮次不通知 |
 | `format` | `card` | `card` 交互卡片 / `text` 纯文本 |

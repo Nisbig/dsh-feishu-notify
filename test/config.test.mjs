@@ -22,6 +22,17 @@ test('默认值可被空输入解析出来', () => {
   assert.deepEqual(config.events, DEFAULTS.events)
   assert.equal(config.format, 'card')
   assert.equal(config.uiPrefix, '/plugins/feishu-notify')
+  assert.equal(config.notifyApprovals, true)
+  assert.equal(config.notifyUserQuestions, true)
+  assert.equal(config.notifyGoalBlocked, false)
+})
+
+test('需要处理的提醒开关只认布尔语义', () => {
+  assert.equal(resolveConfig({ notifyApprovals: false }).notifyApprovals, false)
+  assert.equal(resolveConfig({ notifyApprovals: 'no' }).notifyApprovals, true)
+  assert.equal(resolveConfig({ notifyUserQuestions: false }).notifyUserQuestions, false)
+  assert.equal(resolveConfig({ notifyGoalBlocked: true }).notifyGoalBlocked, true)
+  assert.equal(resolveConfig({ notifyGoalBlocked: 'yes' }).notifyGoalBlocked, false)
 })
 
 test('webhook 归一化：字符串、数组、非法值', () => {

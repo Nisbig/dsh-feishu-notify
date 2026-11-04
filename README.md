@@ -20,6 +20,7 @@ session session-xxxx · D:\projects\日常
 
 - **Built-in settings page** at `/plugins/feishu-notify` — set the webhook, pick which outcomes notify, send a test card, read the send log. Saves through DSH's `configEditor`, so the profile patch stays valid and hot-reloads (no restart).
 - **Turn outcomes, not just success**: `completed` / `error` / `blocked` / `aborted` / `max-tokens` / `interrupted` / `forked`, each with its own emoji, label and card colour.
+- **Pings when it needs you**: tool-approval requests (`🔐 等待你确认`), `ask_user_question` prompts (`❓ 等待你回答`, with the question text in the card) and blocked goals (`⛔ 目标受阻`, opt-in). These bypass `minDurationMs` and the subagent filter.
 - **Rich card or plain text**: project, task, duration, tool-call count, final answer excerpt, session id.
 - **Signed webhooks**: HMAC-SHA256 signing for bots that enable 签名校验.
 - **No subagent spam**: child-agent turns are skipped by default.
@@ -79,6 +80,9 @@ The page also works as read-only health panel when `config-editor` is not mounte
 | `webhook` | `[]` | One or more bot URLs. Empty = idle (page only). |
 | `secret` | `''` | Signing key; empty = unsigned. |
 | `events` | `[completed, error, blocked]` | Which `turn/end` reasons notify. |
+| `notifyApprovals` | `true` | Push `🔐 等待你确认` when a tool needs approval. |
+| `notifyUserQuestions` | `true` | Push `❓ 等待你回答` with the question text when the agent calls `ask_user_question`. |
+| `notifyGoalBlocked` | `false` | Push `⛔ 目标受阻` when a goal enters `blocked`. |
 | `notifySubagents` | `false` | Also notify child-agent turns. |
 | `minDurationMs` | `0` | Skip turns shorter than this. |
 | `format` | `card` | `card` (interactive) or `text`. |
