@@ -165,11 +165,34 @@ means the fallback writer is in use — still functional, but worth a look after
 
 ## Notes and limits
 
-- Only `turn/end` is covered — session deletion and process crashes are not.
-- Feishu custom bots are rate limited to 5 messages/second; goal-mode sessions produce one card per round.
-- The card includes the first `maxChars` characters of the final answer and the workspace path.
-- If you change the plugin's `name` in an existing patch row, HMR keeps the old module: remove the row, save, then add it back (or restart DSH).
-- The settings page has no authentication beyond loopback + page token; do not expose the DSH port to untrusted networks.
+### Scope
+
+- Covers `turn/end` plus the three “needs you” events (`approval/asked`, `ask_user_question`, goal `blocked`).
+- **Not covered**: session deletion, process crashes, DSH failing to start — none of those produce a ping.
+- Child-agent turns are skipped by default (`notifySubagents: false`), but approval/question pings **ignore** that switch: a subagent still needs a human.
+
+### Per-platform gotchas
+
+| Platform | Limit / trap | What to do |
+|---|---|---|
+| Feishu | A bot with 自定义关键词 only accepts messages containing the keyword (`19024` otherwise) | Set `titlePrefix` to that keyword — it always appears in the title |
+| DingTalk | Keyword or signature (`310000` on mismatch) | Keyword mode: put it in `titlePrefix`. Signature mode: fill `secret` |
+| WeCom | Keyword whitelist works the same way | Same `titlePrefix` trick |
+| All | The plugin **does not retry, queue or throttle** — a failed send is just logged | Use `minDurationMs`, or point the generic webhook at your own queue |
+| All | Every platform rate limits (DingTalk ≈20/min, WeCom ≈20/min, Slack ≈1/s per webhook) | Check each platform's docs; goal-mode sessions emit one message per round |
+
+### Privacy and security
+
+- Messages contain the **first `maxChars` characters of the final answer**, the absolute workspace path and the session id. Lower `maxChars` or switch to `format: text` if that is too much.
+- `webhook` / `secret` / `pass` / `botToken` are stored **in plaintext** in the profile's `cordis.patch.yml`. The settings page only ever shows “已设置” and never echoes them. Do not sync the profile directory anywhere public.
+- The settings page is protected only by loopback + a per-instance token; **do not expose the DSH port to untrusted networks**.
+
+### Development and upgrades
+
+- Changing `config` in `cordis.patch.yml` hot-reloads; **no restart**.
+- Changing plugin **source**, or upgrading to a new version, **requires restarting DSH** (Node's ESM cache is keyed by file URL — removing and re-adding the row is not enough).
+- Renaming the plugin inside an existing patch row also keeps the old module alive: remove the row, save, then add it back.
+- To try new code without a restart, copy `lib` to another directory (e.g. `lib-verify`) and point the row at it — a new URL means a fresh module.
 
 ## License
 

@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] — 2026-11-04
+
+Documentation pass: the caveats that were only discussed in chat are now written down.
+
+### Added
+
+- README (zh + en): a full “Notes and limits” section covering scope, per-platform
+  gotchas (keyword whitelists, rate limits), privacy/secret handling, and the
+  restart/ESM-cache rules for development and upgrades.
+- `docs/channels.md`: a “three common traps” section up front — keyword whitelists
+  (`19024` / `310000`), rate limits per platform, and what content leaves the machine.
+- `docs/troubleshooting.md`: a symptom → cause → fix table for
+  “enabled but unconfigured”, keyword mismatch, signature mismatch, HTTP 429,
+  timeouts and SMTP auth failures, plus a “what each config field does” list.
+- Inline notes: `titlePrefix` is documented in `lib/config.js` and in the shipped
+  `cordis.patch.yml` as the keyword-whitelist workaround; `lib/index.js`,
+  `channels/feishu.js`, `channels/dingtalk.js` and `channels/wecom.js` state the
+  no-retry/no-queue/no-throttle policy and each platform's security modes.
+
+### Removed
+
+- A duplicated “群里收不到消息” section in `docs/troubleshooting.md` (merged into the
+  new table).
+
 ## [0.3.0] — 2026-11-04
 
 Multi-channel delivery with independent per-channel switches.

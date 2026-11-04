@@ -1,5 +1,27 @@
 # 故障排查 / Troubleshooting
 
+## 收不到消息 / 发不出去
+
+| 现象（日志里的原文） | 原因 | 处理 |
+|---|---|---|
+| `xxx 已启用但未配置，跳过` | 开关开了但没填地址/凭据 | 补地址；或把开关关掉 |
+| `飞书 code=19024` | 机器人开了「自定义关键词」，正文里没有 | 把 `titlePrefix` 改成该关键词，或改用「加签」 |
+| `钉钉 code=310000` | 关键词或加签校验失败 | 关键词模式改 `titlePrefix`；加签模式检查 `secret` |
+| `code=19021` / `310000`（签名类） | 密钥不对，或本机时间偏差过大 | 重新复制密钥；校准系统时间 |
+| HTTP 429 / `130101` / `45009` | 触发平台频率限制 | 调大 `minDurationMs`，或减少渠道；插件不做重试 |
+| `The operation was aborted` | 网络不通或超时 | 调大 `timeoutMs`（默认 8000） |
+| Telegram `400 chat not found` | Chat ID 不对，或 bot 没进群 | 先给 bot 发一条消息再取 ID |
+| 邮件 `535 auth failed` | 用了登录密码而不是授权码 | 到邮箱后台开 SMTP 并生成授权码 |
+| 完全没有日志行 | 这轮没结束，或事件不在白名单里 | 检查 `events` 是否勾了对应结果 |
+
+## 配置项说明
+
+- `titlePrefix`：标题前缀，也是**关键词模式的落点**（见上表）。它只在标题里出现一次，别设成空。
+- `format`：`card` 走各平台的富文本（飞书卡片 / 企业微信 markdown / Slack blocks / Discord embed），`text` 一律纯文本。某个平台富文本报错时，先切 `text` 验证连通性。
+- `maxChars`：最终回答截断长度，影响外发内容量。
+- `minDurationMs`：短轮次不通知，用来压 goal 模式每轮一条的噪音。
+- `notifySubagents`：只影响「轮次结束」类通知；审批/提问提醒不受它控制。
+
 ## 升级 DSH 之后先看这一行
 
 每次挂载都会写一行自检日志：
@@ -28,15 +50,6 @@ compat: {"plugin":"0.1.1","node":"v24.21.0","listens":"session/event → turn/en
 | `找不到本插件在当前 profile 的条目` | 条目的 `id` 不是 `feishu-notify` 且包名不含 `feishu-notify` | 把条目 `id` 改回 `feishu-notify` |
 | `令牌无效，请刷新页面` | 插件被 HMR 重载后令牌变了 | 刷新页面再保存 |
 | `Configuration for "feishu-notify" is overridden by a home patch or command-line overlay` | 更高优先级的 patch（`~/.dsh/cordis.patch.yml` 或 `--patch`）也在配置这个条目 | 去掉上层覆盖，或改到那层配置 |
-
-## 群里收不到消息
-
-1. 看配置页的「最近发送日志」：成功是 `sent -> …(200)`，失败是 `send failed -> …: 原因`。
-2. `feishu rejected: code=19001` → webhook 地址不完整。
-3. `feishu rejected: code=19021` → 密钥不对（或没填）。
-4. `feishu rejected: code=19024` → 机器人开了关键词，消息里没有关键词。
-5. `The operation was aborted` → 网络不通或超时，调大 `timeoutMs`。
-6. 完全没日志：确认这轮对话真的结束了（`turn/end`），且该结果在 `events` 白名单里。
 
 ## 子 agent 也在发 / 反而不发
 

@@ -49,5 +49,8 @@
         notifyGoalBlocked: false
         # card = 富文本（卡片/Markdown/embed），text = 纯文本
         format: card
-        # 其它：notifySubagents / minDurationMs / maxChars / titlePrefix / timeoutMs / uiPrefix / logFile
+        # 标题前缀。飞书/钉钉/企业微信开了「自定义关键词」白名单时，
+        # 把它改成那个关键词最省事——它总会出现在消息标题里。
+        titlePrefix: DSH
+        # 其它：notifySubagents / minDurationMs / maxChars / timeoutMs / uiPrefix / logFile
         logFile: ''
