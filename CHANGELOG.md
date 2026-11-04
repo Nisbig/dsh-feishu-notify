@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.3] — 2026-11-04
+
+Fix for the real console failure: `返回数据不是合法的JSON格式`.
+
+### Fixed
+
+- **Signature enforcement was too eager.** With an Encrypt Key configured locally
+  but encryption not yet active on Feishu's side, the challenge arrives *unencrypted
+  and unsigned*; the handler rejected it with a plain-text `invalid signature`, and
+  Feishu only reports “response is not valid JSON”. Signature checking now applies
+  when the body is encrypted **or** when a signature header is present; an unsigned
+  plain request is accepted (still gated by the verification token and whitelist) and
+  logged as `本次请求未加密也未签名`.
+- Every callback response — 400/401/404/405 and the catch-all — is now JSON, because
+  Feishu treats a non-JSON body as a generic failure and hides the real reason.
+
+### Tests
+
+- 144 tests (was 141): unsigned plain challenge accepted, encrypted-without-signature
+  rejected as JSON, and error responses asserted to be `application/json`.
+
 ## [0.5.2] — 2026-11-04
 
 Feishu's real console payloads, handled more forgivingly.

@@ -94,6 +94,38 @@ test('配置了 Encrypt Key 时签名不对一律 401', async () => {
   assert.equal(res.state.status, 401)
 })
 
+test('未加密且不带签名的 challenge 也放行（飞书侧加密策略还没生效时）', async () => {
+  const { route } = mount({
+    channels: { feishu: { encryptKey: 'ek', verifyToken: 'tok' } },
+    inbound: { enabled: true, allowedChatIds: ['oc_ok'] },
+  })
+  const res = await post(route, { body: JSON.stringify({ challenge: 'plain', token: 'tok' }) })
+  assert.equal(res.state.status, 200)
+  assert.deepEqual(res.json(), { challenge: 'plain' })
+})
+
+test('加密请求缺签名 → 401 且响应是 JSON', async () => {
+  const { route } = mount({
+    channels: { feishu: { encryptKey: 'ek' } },
+    inbound: { enabled: true, allowedChatIds: ['oc_ok'] },
+  })
+  const res = await post(route, { body: JSON.stringify({ encrypt: 'AAAA' }) })
+  assert.equal(res.state.status, 401)
+  assert.match(res.state.headers['Content-Type'], /application\/json/)
+  assert.match(res.json().error, /signature/)
+})
+
+test('错误响应始终是 JSON（飞书不接受纯文本）', async () => {
+  const disabled = await post(mount().route, { body: '{}' })
+  assert.equal(disabled.state.status, 404)
+  assert.match(disabled.state.headers['Content-Type'], /application\/json/)
+
+  const badJson = await post(mount({ inbound: { enabled: true, allowedChatIds: ['oc_ok'] } }).route, { body: 'not-json' })
+  assert.equal(badJson.state.status, 400)
+  assert.match(badJson.state.headers['Content-Type'], /application\/json/)
+  assert.match(badJson.json().error, /json/)
+})
+
 test('签名正确时接受加密事件', async () => {
   const encryptKey = 'ek'
   const { route } = mount({
