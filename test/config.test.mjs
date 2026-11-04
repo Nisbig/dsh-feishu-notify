@@ -36,6 +36,17 @@ test('八个渠道都在描述表里', () => {
   }
 })
 
+test('有坑的渠道都带了 note，会被渲染到配置页', () => {
+  for (const id of ['feishu', 'wecom', 'dingtalk', 'email']) {
+    const def = CHANNEL_DEFS.find((item) => item.id === id)
+    assert.ok(typeof def.note === 'string' && def.note.length > 10, `${id} 缺 note`)
+  }
+  const feishu = CHANNEL_DEFS.find((item) => item.id === 'feishu')
+  assert.match(feishu.note, /关键词/)
+  const dingtalk = CHANNEL_DEFS.find((item) => item.id === 'dingtalk')
+  assert.match(dingtalk.note, /310000/)
+})
+
 test('默认配置：全部渠道关闭', () => {
   const config = resolveConfig(undefined)
   for (const id of CHANNEL_IDS) assert.equal(config.channels[id].enabled, false, `${id} 默认应关闭`)
