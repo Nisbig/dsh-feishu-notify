@@ -1,6 +1,6 @@
 {
   "name": "dsh-feishu-notify",
-  "version": "0.10.2",
+  "version": "0.10.3",
   "description": "Push DSH turn-completion and needs-your-input notifications to Feishu, WeCom, DingTalk, Slack, Discord, Telegram, email or any webhook — pick the group or DM in a built-in web settings page, choose push-only or two-way (long connection / URL callback), and full or trimmed content.",
   "type": "module",
   "main": "lib/index.js",
@@ -14,9 +14,12 @@
     "cordis.patch.yml",
     "docs",
     "examples",
+    "scripts/gen-docs.mjs",
     "README.md",
     "README.zh.md",
     "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
     "LICENSE"
   ],
   "keywords": [
@@ -42,6 +45,7 @@
   },
   "scripts": {
     "test": "node --test \"test/*.test.mjs\"",
-    "test:watch": "node --test --watch \"test/*.test.mjs\""
+    "test:watch": "node --test --watch \"test/*.test.mjs\"",
+    "docs": "node scripts/gen-docs.mjs"
   }
 }

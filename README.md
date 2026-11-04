@@ -1,8 +1,13 @@
 # dsh-feishu-notify
 
-Send a Feishu (Lark) group-bot message when a [DSH (DeepSeek Harness)](https://github.com/deepseek-ai/deepseek-harness) session finishes a turn — with a built-in web settings page that needs no YAML editing.
+Push a notification when a [DSH (DeepSeek Harness)](https://github.com/deepseek-ai/deepseek-harness) session finishes a turn — to **Feishu**, plus WeCom, DingTalk, Slack, Discord, Telegram, email and any webhook. Ships a web settings page, so no YAML editing.
 
-[中文说明](README.zh.md) · MIT · Node ≥ 20 · zero runtime dependencies (the long-connection mode optionally uses Feishu's official SDK)
+[![Gitee](https://img.shields.io/badge/Gitee-zy230252%2Fdsh--feishu--notify-c71d23)](https://gitee.com/zy230252/dsh-feishu-notify)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![node](https://img.shields.io/badge/node-%E2%89%A520-339933)](#)
+[![tests](https://img.shields.io/badge/tests-node%20--test-2eb67d)](test)
+
+**English** · [中文说明](README.zh.md) · [Docs index](docs/README.md) · [Config reference](docs/config-reference.md) · [Quickstart](docs/quickstart.md) · [Contributing](CONTRIBUTING.md)
 
 **First time here? Read [setup from scratch (quickstart)](docs/quickstart.md)** — environment → profile entry → Feishu app → `.env` → point-and-click page.
 
@@ -35,6 +40,15 @@ session session-xxxx · D:\projects\日常
 - **Optional inbound `@bot` commands** (off by default): point a Feishu custom app's event subscription at the plugin's callback endpoint and `@bot #dsh run the tests` in a group drives DSH. Four gates ship closed — signature check, whitelist (chat + user), command prefix, rate limit — and `dryRun` means it only parses, never executes. See [docs/inbound.md](docs/inbound.md).
 
 ## Install
+
+The repository lives on Gitee: <https://gitee.com/zy230252/dsh-feishu-notify>
+
+```powershell
+git clone https://gitee.com/zy230252/dsh-feishu-notify.git D:\tools\dsh-feishu-notify
+```
+
+A clone is source-only and needs no `npm install` (zero runtime dependencies); long-connection mode
+additionally wants the optional Feishu SDK — see [quickstart](docs/quickstart.md) step 5.
 
 ### From the plugin manager (recommended)
 

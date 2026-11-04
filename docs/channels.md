@@ -27,8 +27,11 @@
 觉得吵就设 `minDurationMs`（例如 30000 只报 30 秒以上的轮次）；goal 模式多轮会每轮一条。
 
 **3. 消息内容会外发**
-每条消息都带最终回答的前 `maxChars` 字、工作区绝对路径和 session id。介意就在配置页把 `maxChars` 调小，
-或把 `format` 改成 `text`（仍是纯文本摘要）。
+每条消息带最终回答（`maxChars` 默认 `0` = 全文）、工作区绝对路径和 session id。介意就在配置页把「最终回答的长度」调小，
+或关掉 `includeDetails` 只留摘要，或把 `format` 改成 `text`。
+
+> 飞书想「只发私聊、不发群」的话，用应用机器人模式（`useAppBot: true` + `receiveChatIds` 选单聊），
+> 详见 [quickstart](quickstart.md) 与 [inbound](inbound.md)。
 
 ## 飞书 / Lark
 

@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.3] — 2026-11-05
+
+文档补齐，并且**用测试锁住不让它过期**。
+
+### Added
+
+- **`docs/config-reference.md`** —— 全部渠道字段、全局字段、`inbound` 字段、`turn/end` 事件枚举、
+  全部 `DSH_NOTIFY_*` 变量、HTTP 端点表。由 `scripts/gen-docs.mjs` 从 `lib/config.js`
+  与 `lib/env.js` **生成**，字段或变量一改就要重新生成。
+- **`test/docs.test.mjs`** —— 断言文档与代码逐字一致、每个字段都有中文说明、
+  `.env.example` 覆盖全部环境变量、文档里的相对链接都是活链。文档过期 = 测试失败。
+- **`docs/README.md`** —— 文档索引，按「我想干什么」分流。
+- **`CONTRIBUTING.md`** —— 目录结构、加渠道六步、测试约定、改 UI 的坑（内联脚本不能写 `${}`）。
+- **`SECURITY.md`** —— 攻击面与默认全关的安全模型、必须做到的五件事、报告方式。
+- `npm run docs` —— 重新生成配置参考。
+
+### Changed
+
+- 两个 README 顶部改为徽章 + 文档导航；安装章节补 `git clone` 与 Gitee 仓库地址。
+- `.env.example` 补全此前缺失的 8 个变量（7 个渠道 `_ENABLED` 与 `INBOUND_REQUIRE_PREFIX`），
+  现在与 `ENV_BINDINGS` 完全一致。
+- `docs/troubleshooting.md` 修正过期的「`maxChars` 最小 40」；`docs/channels.md` 补
+  `includeDetails` 与「只发私聊」的做法。
+- `package.json` 的 `files` 增加 `CONTRIBUTING.md`、`SECURITY.md`、`scripts/gen-docs.mjs`。
+
+### Tests
+
+- 175 tests (was 171)。
+
 ## [0.10.2] — 2026-11-05
 
 Onboarding for anyone who just clones the repository.

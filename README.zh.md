@@ -1,8 +1,13 @@
 # dsh-feishu-notify
 
-DSH（DeepSeek Harness）每轮对话结束时，向**飞书群自定义机器人**推送任务完成提示；自带网页配置页，不用手改 YAML。
+DSH（DeepSeek Harness）每轮对话结束时，向**飞书**推送任务完成提示；也支持企业微信、钉钉、Slack、Discord、Telegram、邮件和任意 Webhook。自带网页配置页，不用手改 YAML。
 
-[English](README.md) · MIT · Node ≥ 20 · 零运行时依赖（长连接模式可选装飞书官方 SDK）
+[![Gitee](https://img.shields.io/badge/Gitee-zy230252%2Fdsh--feishu--notify-c71d23)](https://gitee.com/zy230252/dsh-feishu-notify)
+[![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![node](https://img.shields.io/badge/node-%E2%89%A520-339933)](#)
+[![tests](https://img.shields.io/badge/tests-node%20--test-2eb67d)](test)
+
+[English](README.md) · **中文** · [文档索引](docs/README.md) · [配置项参考](docs/config-reference.md) · [从零配置](docs/quickstart.md) · [贡献指南](CONTRIBUTING.md)
 
 **第一次用？直接看 [从零配置（quickstart）](docs/quickstart.md)**：环境 → 挂 profile → 飞书后台建应用 → 写 `.env` → 页面里点选，一步步来。
 
@@ -34,6 +39,14 @@ session session-xxxx · D:\projects\日常
 - **可选：接收 `@机器人` 指令**（默认关闭）：建一个企业自建应用并把事件订阅指到插件的回调端点，就能在群里 `@机器人 #dsh 跑一下测试` 让 DSH 干活。四道闸默认全关：验签、白名单（群+人）、指令前缀、限流，且默认 `dryRun` 只解析不执行。详见 [docs/inbound.md](docs/inbound.md)。
 
 ## 安装
+
+仓库在 Gitee：<https://gitee.com/zy230252/dsh-feishu-notify>
+
+```powershell
+git clone https://gitee.com/zy230252/dsh-feishu-notify.git D:\tools\dsh-feishu-notify
+```
+
+克隆下来只有源码，零运行时依赖，直接可用（长连接模式需另装可选的飞书 SDK，见 [quickstart](docs/quickstart.md) 第 5 步）。
 
 ### 走插件管理器（推荐）
 
