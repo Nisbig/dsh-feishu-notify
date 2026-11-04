@@ -3,16 +3,19 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { apply } from '../lib/index.js'
 import { fakeCtx, fakeWebServer, fakeRequest, fakeResponse, webhookServer, waitFor } from './helpers.mjs'
 
 const PREFIX = '/plugins/feishu-notify'
 
 /** 建一个挂了配置页的插件实例。 */
-function mount({ configEditor, config = {} } = {}) {
+function mount({ configEditor, config = {}, extraServices = {} } = {}) {
   const webServer = fakeWebServer()
   const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: { ...config } }, fiber: { state: 2 } }
-  const mounted = fakeCtx({ roots: [{ id: 'root' }], webServer, configEditor, entry })
+  const mounted = fakeCtx({ roots: [{ id: 'root' }], webServer, configEditor, entry, extraServices })
   apply(mounted.ctx, { uiPrefix: PREFIX, ...config })
   const route = webServer.routes.find((item) => item.path === PREFIX)
   assert.ok(route, 'route 未注册')
@@ -119,7 +122,74 @@ test('POST /api/save 在缺少 config-editor 时给出可读错误', async () =>
     body: { webhook: ['https://open.feishu.cn/open-apis/bot/v2/hook/xyz'] },
   })
   assert.equal(res.state.status, 400)
-  assert.match(res.json().error, /config-editor/)
+  assert.match(res.json().error, /config-editor|cordis\.patch\.yml/)
+})
+
+test('config-editor 签名变化时退回直接写 patch 文件', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feishu-notify-save-'))
+  const patchPath = path.join(dir, 'cordis.patch.yml')
+  fs.writeFileSync(patchPath, '- id: ui-theme\n  name: "@deepseek-ai/dsh-client-ui-theme"\n  config:\n    preference: dark\n', 'utf8')
+  const brokenEditor = {
+    documentPath: patchPath,
+    // 模拟升级后 edit() 的入参/语义变了：调用即抛 TypeError
+    edit: async () => {
+      throw new TypeError('entry.options.config is not a function')
+    },
+  }
+  const { route } = mount({ configEditor: brokenEditor })
+  const page = await request(route, { url: PREFIX })
+  const token = tokenFrom(page.state.body)
+  const res = await request(route, {
+    method: 'POST',
+    url: `${PREFIX}/api/save`,
+    headers: { 'x-feishu-notify-token': token },
+    body: { webhook: ['https://open.feishu.cn/open-apis/bot/v2/hook/fallback'], events: ['completed'] },
+  })
+  assert.equal(res.state.status, 200)
+  assert.equal(res.json().mode, 'patch-file')
+  const text = fs.readFileSync(patchPath, 'utf8')
+  assert.match(text, /preference: dark/)
+  assert.match(text, /feishu-notify \(managed by its settings page\)/)
+  assert.match(text, /- id: feishu-notify/)
+  assert.match(text, /hook\/fallback/)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('完全没有 config-editor 但有 profileContext 时也能保存', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feishu-notify-save2-'))
+  const patchPath = path.join(dir, 'cordis.patch.yml')
+  fs.writeFileSync(patchPath, '[]\n', 'utf8')
+  const { route } = mount({ extraServices: { profileContext: { patchPath, dir } } })
+  const page = await request(route, { url: PREFIX })
+  const token = tokenFrom(page.state.body)
+  const res = await request(route, {
+    method: 'POST',
+    url: `${PREFIX}/api/save`,
+    headers: { 'x-feishu-notify-token': token },
+    body: { webhook: ['https://open.feishu.cn/open-apis/bot/v2/hook/ctx'], format: 'text' },
+  })
+  assert.equal(res.state.status, 200)
+  assert.equal(res.json().mode, 'patch-file')
+  assert.match(fs.readFileSync(patchPath, 'utf8'), /hook\/ctx/)
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+
+test('state 报告保存方式与兼容快照', async () => {
+  const okEditor = { edit: async () => {}, documentPath: 'X' }
+  const withEditor = await request(mount({ configEditor: okEditor }).route, { url: `${PREFIX}/api/state` })
+  assert.equal(withEditor.json().saveMode, 'config-editor')
+
+  const noEditor = await request(mount({ extraServices: { profileContext: { patchPath: 'Y' } } }).route, { url: `${PREFIX}/api/state` })
+  assert.equal(noEditor.json().saveMode, 'patch-file')
+  assert.equal(noEditor.json().saveSupported, true)
+
+  const nothing = await request(mount().route, { url: `${PREFIX}/api/state` })
+  assert.equal(nothing.json().saveMode, 'none')
+  assert.equal(nothing.json().saveSupported, false)
+  const compat = nothing.json().compat
+  assert.ok(compat.node.startsWith('v'))
+  assert.equal(compat.listens, 'session/event → turn/end')
+  assert.equal(compat.services.webServer, true)
 })
 
 test('POST /api/test 真实投递到 mock webhook', async () => {

@@ -116,6 +116,30 @@ test/                node:test suites + mock webhook helpers
 
 Integration tests spin a real loopback HTTP server as a stand-in for the Feishu endpoint, so no network or credentials are needed.
 
+## Upgrade compatibility
+
+DSH upgrades replace host internals. These are the host APIs this plugin touches and
+what happens if one changes:
+
+| Host API | Symptom after an upgrade | What the plugin does |
+|---|---|---|
+| `session/event` → `turn/end` payload | notifications stop silently (worst case) | accepts `reason.kind` **and** `reason.type`; unknown reasons get a fallback style |
+| `session.header.cwd` | card loses the project name | three-level fallback, then `fs.processPath()` |
+| `agents.get` / `agents.roots` | subagent filter misfires | treats a missing service as “root session”, so notifications still go out |
+| `webServer.register` | settings page 404 | logs the failure; delivery is unaffected |
+| `configEditor.edit` | “Save” breaks | **falls back** to an atomic write of `cordis.patch.yml` |
+
+Every mount logs a one-line self-check, which is the fastest way to diagnose an upgrade:
+
+```
+compat: {"plugin":"0.1.1","node":"v24.21.0","listens":"session/event → turn/end",
+         "services":{"webServer":true,"configEditor":true,"profileContext":true,...},
+         "saveMode":"config-editor","patchPath":"C:\\Users\\...\\cordis.patch.yml"}
+```
+
+The settings page shows the same summary under the Save card. `saveMode: patch-file`
+means the fallback writer is in use — still functional, but worth a look after an upgrade.
+
 ## Notes and limits
 
 - Only `turn/end` is covered — session deletion and process crashes are not.

@@ -24,8 +24,14 @@ console.log('state ', state.status, JSON.stringify({
   secretSet: json.config?.secretSet,
   events: json.config?.events,
   saveSupported: json.saveSupported,
+  saveMode: json.saveMode,
   entry: json.entry,
 }))
+if (json.compat) {
+  const services = json.compat.services ?? {}
+  const missing = Object.keys(services).filter((key) => !services[key])
+  console.log('compat', json.compat.plugin, 'node', json.compat.node, '· listens', json.compat.listens, '· 缺少', missing.length ? missing.join('/') : '（无）')
+}
 
 const log = await fetch(`${base}/api/log`)
 const lines = (await log.json()).lines ?? []

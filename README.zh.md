@@ -112,6 +112,29 @@ test/                node:test 套件 + mock webhook 工具
 
 集成测试用本机回环 HTTP 服务器冒充飞书端点，**不需要联网、不需要凭据**。
 
+## 升级兼容性
+
+DSH 升级会替换掉宿主内部实现，下面列出插件依赖的几处，以及失效时的表现：
+
+| 依赖的宿主 API | 升级后失效的表现 | 插件的应对 |
+|---|---|---|
+| `session/event` 的 `turn/end` 载荷 | 静默不再通知（最坏情况） | 同时接受 `reason.kind` 与 `reason.type`，未知原因按兜底样式处理 |
+| `session.header.cwd` | 卡片缺「项目」 | 三级兜底，最后退回 `fs.processPath()` |
+| `agents.get/roots` | 子 agent 过滤误判 | 服务缺失时按「根会话」处理，不阻挡通知 |
+| `webServer.register` | 配置页 404 | 注册失败只记日志，推送不受影响 |
+| `configEditor.edit` | 「保存」失效 | **兜底**：直接原子写 `cordis.patch.yml`，页面照常能存 |
+
+每次挂载都会写一行自检日志，升级后一条就能定位：
+
+```
+compat: {"plugin":"0.1.1","node":"v24.21.0","listens":"session/event → turn/end",
+         "services":{"webServer":true,"configEditor":true,"profileContext":true,...},
+         "saveMode":"config-editor","patchPath":"C:\\Users\\...\\cordis.patch.yml"}
+```
+
+配置页「保存」卡片下方同样显示这行摘要（保存方式 + 缺了哪些可选服务）。
+`saveMode` 为 `patch-file` 表示已经在走兜底路径——功能可用，但建议升级后回来看看。
+
 ## 已知限制
 
 - 只覆盖 `turn/end`；会话删除、进程崩溃不在范围内。

@@ -143,3 +143,42 @@ test('会话头里的 cwd 会作为项目名兜底', async () => {
   assert.match(server.received[0].card.elements[0].text.content, /\*\*项目\*\*：demo/)
   await server.close()
 })
+
+test('未来形状：reason.type 代替 reason.kind 也能通知', async () => {
+  const server = await webhookServer()
+  const root = { id: 'session-future' }
+  const { ctx, emit } = fakeCtx({ roots: [root] })
+  apply(ctx, { webhook: [server.url], events: ['completed', 'error', 'blocked'], format: 'text' })
+  emit(root, { type: 'turn/start', time: 1000, data: { turn: 1 } })
+  emit(root, { type: 'turn/end', time: 4000, data: { turn: 1, reason: { type: 'completed' } } })
+  await waitFor(() => server.received.length === 1, 'reason.type notification')
+  assert.match(server.received[0].content.text, /任务完成/)
+  await server.close()
+})
+
+test('unknown 事件原因不会崩，也不误发', async () => {
+  const server = await webhookServer()
+  const root = { id: 'session-unknown' }
+  const { ctx, emit } = fakeCtx({ roots: [root] })
+  apply(ctx, { webhook: [server.url], format: 'text' })
+  try {
+    emit(root, { type: 'turn/start', time: 1000, data: { turn: 1 } })
+    // 既没有 kind 也没有 type 的畸形事件：按 'unknown' 处理，默认不在白名单里，因此不发
+    emit(root, { type: 'turn/end', time: 3000, data: { turn: 1, reason: {} } })
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    assert.equal(server.received.length, 0)
+  } finally {
+    await server.close()
+  }
+})
+
+test('缺少 header 与 cwd 时仍然发得出去', async () => {
+  const server = await webhookServer()
+  const root = { id: 'session-bare' }
+  const { ctx, emit } = fakeCtx({ roots: [root] })
+  apply(ctx, { webhook: [server.url], format: 'text' })
+  emit(root, { type: 'turn/start', time: 1000, data: { turn: 1 } })
+  emit(root, { type: 'turn/end', time: 2000, data: { turn: 1, reason: { kind: 'completed' } } })
+  await waitFor(() => server.received.length === 1, 'bare session notification')
+  await server.close()
+})

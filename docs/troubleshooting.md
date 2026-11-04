@@ -1,5 +1,18 @@
 # 故障排查 / Troubleshooting
 
+## 升级 DSH 之后先看这一行
+
+每次挂载都会写一行自检日志：
+
+```
+compat: {"plugin":"0.1.1","node":"v24.21.0","listens":"session/event → turn/end","services":{...},"saveMode":"config-editor","patchPath":"..."}
+```
+
+- `services.configEditor: false` → 「保存」走兜底写文件（`saveMode: patch-file`），功能仍可用。
+- `services.webServer: false` → 配置页不会出现，通知仍正常。
+- `saveMode: none` → 两条保存路径都不可用，只能手改 YAML。
+- 连这行日志都没有 → 插件没被挂载，先检查 `cordis.patch.yml` 里的条目是否还在。
+
 ## 配置页打不开（404）
 
 - 确认已安装并启用：`cordis.patch.yml` 里有 `id: feishu-notify` 的条目。
@@ -33,10 +46,13 @@
 
 ## 改了插件代码，但行为没变
 
-- HMR 只监听 profile 配置变化，不一定监听插件源码目录。改完代码后：
-  1. 在 `cordis.patch.yml` 里删掉该条目保存（触发卸载），
-  2. 再加回来保存（触发重新加载）。
-- 或者直接重启 DSH。
+Node 的 ESM 模块缓存按文件 URL 生效，**同一个路径改内容后重新挂载仍会拿到旧模块**。实测结论：
+
+- 只改 `cordis.patch.yml` 的 `config`：HMR 立即生效。
+- 改插件的 `name`（指向另一个文件/目录）：HMR 继续用旧模块，**必须先把该行删掉保存、再加回来**。
+- 改同一个文件的**源码内容**：删行再重加也没用，必须**重启 DSH**。
+
+想在不重启的前提下验证新代码，可以把 `lib` 复制成另一个目录（例如 `lib-verify`）再指向它——URL 变了就会加载新模块。
 
 ## 卡片里的「最终回答」太长/涉及隐私
 

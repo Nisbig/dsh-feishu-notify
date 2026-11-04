@@ -116,7 +116,16 @@ export async function webhookServer() {
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address()
-  return { url: `http://127.0.0.1:${port}/hook`, received, close: () => new Promise((resolve) => server.close(resolve)) }
+  return {
+    url: `http://127.0.0.1:${port}/hook`,
+    received,
+    // 先断开 keep-alive 连接，否则 close() 会一直等下去，测试进程挂住
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections?.()
+        server.close(() => resolve())
+      }),
+  }
 }
 
 /** 轮询等待条件成立。 */
