@@ -20,7 +20,7 @@ test('完成一轮 → 推一张卡片', async () => {
   const body = payload.card.elements[0].text.content
   assert.match(body, /\*\*项目\*\*：日常/)
   assert.match(body, /\*\*任务\*\*：把周报整理成 docx/)
-  assert.match(body, /耗时 42\.0s · 工具 3 次/)
+  assert.match(body, /⏱ 耗时 42\.0s ｜ 工具 3 次/)
   assert.match(payload.card.header.title.content, /✅ 任务完成/)
   await server.close()
 })
