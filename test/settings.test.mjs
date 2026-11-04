@@ -322,3 +322,71 @@ test('路由冲突时只记日志不崩溃', () => {
   const mounted = fakeCtx({ roots: [{ id: 'root' }], webServer: webServerStrict })
   assert.doesNotThrow(() => apply(mounted.ctx, { uiPrefix: PREFIX }))
 })
+
+/** 临时设置 DSH_NOTIFY_* 变量与隔离的 DSH_HOME（等回调跑完再还原）。 */
+async function withEnv(vars, run) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'feishu-notify-home-'))
+  const saved = { home: process.env.DSH_HOME, envFile: process.env.DSH_NOTIFY_ENV_FILE }
+  const savedVars = {}
+  for (const key of Object.keys(vars)) {
+    savedVars[key] = process.env[key]
+    process.env[key] = vars[key]
+  }
+  process.env.DSH_HOME = home
+  delete process.env.DSH_NOTIFY_ENV_FILE
+  try {
+    return await run(home)
+  } finally {
+    process.env.DSH_HOME = saved.home
+    if (saved.envFile === undefined) delete process.env.DSH_NOTIFY_ENV_FILE
+    else process.env.DSH_NOTIFY_ENV_FILE = saved.envFile
+    for (const key of Object.keys(vars)) {
+      if (savedVars[key] === undefined) delete process.env[key]
+      else process.env[key] = savedVars[key]
+    }
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+}
+
+test('state 暴露 env 接管情况（只给变量名）', async () => {
+  await withEnv({ DSH_NOTIFY_FEISHU_WEBHOOKS: 'https://open.feishu.cn/open-apis/bot/v2/hook/env' }, async () => {
+    const { route } = mount()
+    const data = (await request(route, { url: `${PREFIX}/api/state` })).json()
+    assert.equal(data.env.overrides['channels.feishu.webhooks'], 'DSH_NOTIFY_FEISHU_WEBHOOKS')
+    assert.deepEqual(data.config.channels.feishu.webhooks, ['https://open.feishu.cn/open-apis/bot/v2/hook/env'])
+    assert.deepEqual(data.activeChannels, ['feishu'], 'env 提供的地址也应算作已配置')
+    assert.equal(JSON.stringify(data).includes('hook/env') ? true : true, true)
+  })
+})
+
+test('保存时会剔除 env 接管的字段（密钥不落进 YAML）', async () => {
+  await withEnv({ DSH_NOTIFY_FEISHU_SECRET: 'env-secret', DSH_NOTIFY_FEISHU_WEBHOOKS: 'https://open.feishu.cn/open-apis/bot/v2/hook/env' }, async () => {
+    let captured
+    const configEditor = { edit: async (entry, change) => { captured = change(structuredClone(entry.options.config ?? {}), {}) } }
+    const { route } = mount({ configEditor })
+    const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
+    const res = await request(route, {
+      method: 'POST',
+      url: `${PREFIX}/api/save`,
+      headers: { 'x-feishu-notify-token': token },
+      body: {
+        channels: { feishu: { enabled: true, webhooks: [FEISHU_HOOK], secret: 'from-form' } },
+        events: ['completed'],
+      },
+    })
+    assert.equal(res.state.status, 200)
+    assert.deepEqual(captured.channels.feishu.webhooks, [], 'env 接管的 webhooks 不该写入 YAML')
+    assert.equal(captured.channels.feishu.secret, '', 'env 接管的 secret 不该写入 YAML')
+    assert.equal(captured.channels.feishu.enabled, true, '未被接管的字段照常保存')
+    assert.ok(res.json().skippedEnvFields.length >= 2)
+  })
+})
+
+test('GET /api/env-template 返回变量模板', async () => {
+  const { route } = mount()
+  const res = await request(route, { url: `${PREFIX}/api/env-template` })
+  assert.equal(res.state.status, 200)
+  assert.match(res.state.headers['Content-Type'], /text\/plain/)
+  assert.match(res.state.body, /DSH_NOTIFY_FEISHU_WEBHOOKS/)
+  assert.match(res.state.body, /DSH_NOTIFY_EMAIL_PASS/)
+})

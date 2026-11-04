@@ -74,6 +74,44 @@ http://127.0.0.1:<dsh port>/plugins/feishu-notify
 
 The page also works as read-only health panel when `config-editor` is not mounted (e.g. headless profiles).
 
+### Keep secrets in `.env`
+
+Webhooks, signing keys and SMTP passwords do not belong in the profile's `cordis.patch.yml`. Put them in `.env`:
+
+| Location | Notes |
+|---|---|
+| `~/.dsh/dsh-feishu-notify.env` | plugin-specific, recommended |
+| `~/.dsh/.env` | shared with DSH (its own `process.loadEnvFile` reads it too) |
+| `DSH_NOTIFY_ENV_FILE=<path>` | explicit file |
+| `<cwd>/.env` | last resort |
+
+Precedence: `process.env` > `DSH_NOTIFY_ENV_FILE` > `~/.dsh/dsh-feishu-notify.env` > `~/.dsh/.env` > `<cwd>/.env`.
+Every variable starts with `DSH_NOTIFY_`; see [.env.example](.env.example) or fetch `GET /api/env-template` from the settings page.
+
+```bash
+# ~/.dsh/dsh-feishu-notify.env
+DSH_NOTIFY_FEISHU_ENABLED=true
+DSH_NOTIFY_FEISHU_WEBHOOKS=https://open.feishu.cn/open-apis/bot/v2/hook/xxxx
+DSH_NOTIFY_FEISHU_SECRET=
+DSH_NOTIFY_EMAIL_HOST=smtp.qq.com
+DSH_NOTIFY_EMAIL_USER=you@qq.com
+DSH_NOTIFY_EMAIL_PASS=app-password
+DSH_NOTIFY_EMAIL_TO=you@example.com
+```
+
+Three behaviours worth knowing:
+
+1. **Env wins over YAML, and env-owned fields are locked** in the settings page. Saving never writes them back, so secrets cannot leak into the patch.
+2. **Providing an address enables the channel** — `..._WEBHOOKS` alone is enough; write `..._ENABLED=false` to opt out.
+3. **Restart DSH after editing** (modules and config are read at boot). The “环境变量（.env）” card lists which files were found and which variables are active — names only, never values.
+
+Migrate an existing setup in one command:
+
+```powershell
+node scripts/migrate-to-env.mjs            # dry run
+node scripts/migrate-to-env.mjs --write    # writes .env and blanks webhook/secret in the patch
+```
+
 ### Channels
 
 | Channel | Fields | Notes |

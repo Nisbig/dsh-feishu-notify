@@ -11,20 +11,27 @@
  */
 import fs from 'node:fs'
 import { apply, VERSION } from '../lib/index.js'
+import { loadEnvSources } from '../lib/env.js'
 
 const patchPath = `${process.env.USERPROFILE ?? ''}\\.dsh\\profiles\\desktop\\cordis.patch.yml`
 
-// 从 profile patch 里捞出真实 webhook / secret（简易解析，够测试用）
+// 优先用 .env 里的地址（迁移之后配置就在那儿），其次才读 profile patch。
 function readLiveChannel() {
+  const { values, files } = loadEnvSources()
+  const envWebhook = values.DSH_NOTIFY_FEISHU_WEBHOOKS
+  if (typeof envWebhook === 'string' && envWebhook !== '') {
+    const source = Object.keys(values).length > 0 ? '.env' : 'env'
+    return { webhook: envWebhook.split(',')[0].trim(), secret: values.DSH_NOTIFY_FEISHU_SECRET ?? '', source, files }
+  }
   const text = fs.readFileSync(patchPath, 'utf8')
   const webhook = text.match(/webhooks?:\s*\n\s*-\s*(\S+)/)?.[1]
   const secret = text.match(/secret:\s*'([^']*)'/)?.[1] ?? ''
-  if (!webhook) throw new Error('patch 里没找到 webhook')
-  return { webhook, secret }
+  if (!webhook) throw new Error('patch 和 .env 里都没找到 webhook')
+  return { webhook, secret, source: 'cordis.patch.yml', files }
 }
 
 const live = readLiveChannel()
-console.log(`plugin ${VERSION} · target ${live.webhook.slice(0, 40)}…`)
+console.log(`plugin ${VERSION} · 来源 ${live.source} · target ${live.webhook.slice(0, 40)}…`)
 
 // 包一层 fetch，把真实响应打出来（插件本身只写日志文件）
 const realFetch = globalThis.fetch

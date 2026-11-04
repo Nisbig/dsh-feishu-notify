@@ -1,8 +1,23 @@
 /**
  * 测试工具：假 ctx、假 req/res、本地 mock webhook。
+ *
+ * 载入本模块时会把 `DSH_HOME` 指到一个临时目录，并清掉进程里的 `DSH_NOTIFY_*`，
+ * 这样开发机上真实的 `~/.dsh/dsh-feishu-notify.env` 不会污染测试（曾经把 21 个用例带崩）。
+ *
  * @module test/helpers
  */
 import http from 'node:http'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+/** 本次测试进程使用的隔离 home。 */
+export const ISOLATED_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'feishu-notify-testhome-'))
+process.env.DSH_HOME = ISOLATED_HOME
+delete process.env.DSH_NOTIFY_ENV_FILE
+for (const key of Object.keys(process.env)) {
+  if (key.startsWith('DSH_NOTIFY_')) delete process.env[key]
+}
 
 /**
  * 建一个假 cordis ctx。

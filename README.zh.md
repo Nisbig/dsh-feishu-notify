@@ -70,6 +70,44 @@ http://127.0.0.1:<dsh 端口>/plugins/feishu-notify
 
 没有挂载 `config-editor` 的 profile（例如 headless）里，这个页面退化成只读状态面板。
 
+### 用 `.env` 放密钥（推荐）
+
+webhook、签名密钥、SMTP 密码这些不要留在 profile 的 `cordis.patch.yml` 里。放进 `.env`：
+
+| 位置 | 说明 |
+|---|---|
+| `~/.dsh/dsh-feishu-notify.env` | 插件专用，推荐 |
+| `~/.dsh/.env` | 和 DSH 共用（DSH 自己的 `process.loadEnvFile` 也读这里） |
+| `DSH_NOTIFY_ENV_FILE=<路径>` | 显式指定一个文件 |
+| `<cwd>/.env` | 最后兜底 |
+
+优先级：`process.env` > `DSH_NOTIFY_ENV_FILE` > `~/.dsh/dsh-feishu-notify.env` > `~/.dsh/.env` > `<cwd>/.env`。
+变量一律以 `DSH_NOTIFY_` 开头，完整清单见 [.env.example](.env.example)，或从配置页下载 `GET /api/env-template`。
+
+```bash
+# ~/.dsh/dsh-feishu-notify.env
+DSH_NOTIFY_FEISHU_ENABLED=true
+DSH_NOTIFY_FEISHU_WEBHOOKS=https://open.feishu.cn/open-apis/bot/v2/hook/xxxx
+DSH_NOTIFY_FEISHU_SECRET=
+DSH_NOTIFY_EMAIL_HOST=smtp.qq.com
+DSH_NOTIFY_EMAIL_USER=you@qq.com
+DSH_NOTIFY_EMAIL_PASS=授权码
+DSH_NOTIFY_EMAIL_TO=you@example.com
+```
+
+三条行为要知道：
+
+1. **写在 .env 里的字段会接管 YAML**：配置页把它们标成「.env」并锁定，保存时**不会**写回 YAML（所以密钥永远不会落进 patch）。
+2. **写了地址就等于启用**：只填 `..._WEBHOOKS` 不必再写 `..._ENABLED=true`；想关掉就显式写 `..._ENABLED=false`。
+3. **改完要重启 DSH**（模块和配置都在启动时读取）。配置页「环境变量（.env）」卡片会列出读到的文件与生效的变量名（只有名字，没有值）。
+
+已有配置想一键搬家：
+
+```powershell
+node scripts/migrate-to-env.mjs            # 预演，打印会做什么
+node scripts/migrate-to-env.mjs --write    # 写 .env 并清空 YAML 里的 webhook/secret
+```
+
 ### 渠道配置
 
 每个渠道都支持 `enabled` 独立开关：

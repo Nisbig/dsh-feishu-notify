@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] — 2026-11-04
+
+Secrets move out of the profile patch into `.env`.
+
+### Added
+
+- `lib/env.js`: reads `DSH_NOTIFY_*` variables from `process.env` and from `.env`
+  files (`DSH_NOTIFY_ENV_FILE`, `~/.dsh/dsh-feishu-notify.env`, `~/.dsh/.env`,
+  `<cwd>/.env`), with a documented precedence chain. It never mutates
+  `process.env`.
+- Environment values override `cordis.patch.yml`; the settings page locks those
+  fields, shows a `.env` badge, and the save path strips them so **secrets are
+  never written back to YAML**.
+- Providing an address via env (`..._WEBHOOKS` / `..._BOT_TOKEN` / `..._HOST`)
+  enables that channel automatically; `..._ENABLED=false` opts out.
+- `GET /api/env-template` returns a generated template (kept in sync with the
+  binding table), and the settings page has a “环境变量（.env）” card listing the
+  files it looked at and the active variable *names* only.
+- `scripts/migrate-to-env.mjs`: moves the current webhook/secret into
+  `~/.dsh/dsh-feishu-notify.env`, blanks them in the patch, dry-run by default.
+- `.env.example`, `.gitignore` now ignores `.env` but keeps `.env.example`.
+
+### Tests
+
+- 116 tests (was 100): env parser, precedence, coercion, auto-enable, template
+  completeness, settings-page script syntax, and “save strips env-owned fields”.
+
 ## [0.3.3] — 2026-11-04
 
 ### Fixed
