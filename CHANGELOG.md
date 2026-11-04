@@ -4,6 +4,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.1] — 2026-11-05
+
+The inbound rate limit is configurable, including "no limit".
+
+### Changed
+
+- `inbound.maxPerMinute: 0` now means **unlimited** (it used to be clamped to 1).
+  The settings page spells it out (`每分钟上限（0 = 不限制）`) and the field accepts
+  0–600 instead of 1–120.
+- Values above 120 are accepted up to a hard cap of **600** per minute per chat
+  (previously silently clamped at 120).
+- Empty / `null` values still fall back to the default of 6 — they are not
+  mistaken for `Number(null) === 0`, which would have meant "unlimited".
+- The plugin logs the effective limit at startup: `限流：每个会话每分钟 6 条`
+  or `限流：不限制（inbound.maxPerMinute = 0）`.
+
+### Notes
+
+- The limiter is per chat id, 60-second sliding window, and gates **inbound
+  commands only** — never outbound notifications.
+- Changing the number in the settings page takes effect on save (the plugin is
+  re-mounted by HMR), so 0–600 needs no restart.
+
+### Tests
+
+- 168 tests (was 167): unlimited (`0`, negative, `undefined`), the 600 cap, and
+  the empty / `null` fallback.
+
 ## [0.10.0] — 2026-11-05
 
 The settings page now covers the whole Feishu setup: **which chat** (group or DM),

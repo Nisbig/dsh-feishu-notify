@@ -118,7 +118,7 @@ node scripts/probe-gateway.mjs https://xxxx
 | `inbound.allowedChatIds` | `[]` | 空 = 全部拒绝；在配置页「飞书会话 → ③ 允许哪些会话下指令」里点选（单聊、群聊都能选，也可以「与推送目标一致」） |
 | `inbound.allowedUserIds` | `[]` | 空 = 不限制发送者；建议填自己的 `open_id` |
 | `inbound.commandPrefix` | `#dsh` | 必须以它开头，避免群里闲聊触发；`requirePrefix: false` 则整条消息都算指令（直发模式） |
-| `inbound.maxPerMinute` | `6` | 单群限流 |
+| `inbound.maxPerMinute` | `6` | 每个会话独立的 60 秒滑动窗口；**`0` = 不限制**，最大 600。配置页里直接改，保存即时生效 |
 | `inbound.sessionId` | `''` | 指定目标会话；空 = 最近一个根会话 |
 
 **必须清楚的风险**：一旦 `dryRun: false` 且白名单配好，**该群里任何被允许的人都能让这台机器上的

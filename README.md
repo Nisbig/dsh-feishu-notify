@@ -104,6 +104,8 @@ The catalogue lives in `~/.dsh/dsh-feishu-notify.chats.json` (chat id, name and 
 
 **③ Whitelist (`allowedChatIds`)** — same picker; 「与推送目标一致」 copies the notification targets. Empty whitelist = every command rejected. The whitelist gates inbound only, never outbound.
 
+**Rate limit (`maxPerMinute`)** — per chat, 60-second sliding window, default **6/min**. Edit it on the page (1–600) or set **`0` for no limit**; saving applies immediately, no restart. It only gates inbound commands, never outbound notifications.
+
 ### Content detail
 
 | Field | Default | Meaning |

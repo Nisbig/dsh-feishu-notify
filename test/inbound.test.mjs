@@ -162,5 +162,30 @@ test('配置归一化：inbound 默认值', () => {
   assert.equal(custom.inbound.enabled, true)
   assert.equal(custom.inbound.dryRun, false)
   assert.deepEqual(custom.inbound.allowedChatIds, ['oc_a', 'oc_b'])
-  assert.equal(custom.inbound.maxPerMinute, 120)
+  // 上限被抬到 600（原先是 120）
+  assert.equal(custom.inbound.maxPerMinute, 600)
+})
+
+test('限流：0 表示不限制，负数同样视为不限制，空值回落默认', () => {
+  const unlimited = createRateLimiter(0)
+  assert.equal(unlimited.unlimited, true)
+  for (let index = 0; index < 50; index += 1) assert.equal(unlimited.take('c', 1000 + index).ok, true)
+
+  const negative = createRateLimiter(-5)
+  assert.equal(negative.unlimited, true)
+  assert.equal(negative.take('c', 1).ok, true)
+
+  // 未传/非数字：保持老的「不限制」行为（不会因为 undefined 而误判）
+  assert.equal(createRateLimiter(undefined).unlimited, true)
+  assert.equal(createRateLimiter(2).unlimited, false)
+
+  // 配置层：0/负数 → 0，其余夹在 1..600，空值/null 回到默认 6
+  assert.equal(resolveInbound({ maxPerMinute: 0 }).maxPerMinute, 0)
+  assert.equal(resolveInbound({ maxPerMinute: -3 }).maxPerMinute, 0)
+  assert.equal(resolveInbound({ maxPerMinute: 0.9 }).maxPerMinute, 1, '0 与 1 之间向上取到 1')
+  assert.equal(resolveInbound({ maxPerMinute: 1 }).maxPerMinute, 1)
+  assert.equal(resolveInbound({ maxPerMinute: 500 }).maxPerMinute, 500)
+  assert.equal(resolveInbound({ maxPerMinute: 10_000 }).maxPerMinute, 600)
+  assert.equal(resolveInbound({ maxPerMinute: null }).maxPerMinute, 6)
+  assert.equal(resolveInbound({}).maxPerMinute, 6)
 })
