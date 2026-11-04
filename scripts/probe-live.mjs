@@ -18,10 +18,14 @@ if (!page.ok) process.exit(1)
 
 const state = await fetch(`${base}/api/state`)
 const json = await state.json()
+const channels = json.config?.channels ?? {}
+const enabled = Object.keys(channels).filter((id) => channels[id]?.enabled)
 console.log('state ', state.status, JSON.stringify({
   version: json.version,
-  webhooks: json.config?.webhook?.length ?? 0,
-  secretSet: json.config?.secretSet,
+  activeChannels: json.activeChannels,
+  enabledChannels: enabled,
+  feishuWebhooks: channels.feishu?.webhooks?.length ?? 0,
+  secretSet: channels.feishu?.secretSet,
   events: json.config?.events,
   saveSupported: json.saveSupported,
   saveMode: json.saveMode,

@@ -18,7 +18,8 @@ session session-xxxx · D:\projects\日常
 
 ## Features
 
-- **Built-in settings page** at `/plugins/feishu-notify` — set the webhook, pick which outcomes notify, send a test card, read the send log. Saves through DSH's `configEditor`, so the profile patch stays valid and hot-reloads (no restart).
+- **Eight channels, each with its own switch**: Feishu, WeCom, DingTalk (signed), Slack, Discord, Telegram, email (built-in SMTP) and a generic webhook. Enabling one never touches another, and an enabled-but-unconfigured channel is skipped instead of failing the dispatch.
+- **Built-in settings page** at `/plugins/feishu-notify` — one card per channel, live test message, send log. Saves through DSH's `configEditor`, so the profile patch stays valid and hot-reloads (no restart).
 - **Turn outcomes, not just success**: `completed` / `error` / `blocked` / `aborted` / `max-tokens` / `interrupted` / `forked`, each with its own emoji, label and card colour.
 - **Pings when it needs you**: tool-approval requests (`🔐 等待你确认`), `ask_user_question` prompts (`❓ 等待你回答`, with the question text in the card) and blocked goals (`⛔ 目标受阻`, opt-in). These bypass `minDurationMs` and the subagent filter.
 - **Rich card or plain text**: project, task, duration, tool-call count, final answer excerpt, session id.
@@ -66,31 +67,49 @@ http://127.0.0.1:<dsh port>/plugins/feishu-notify
 
 (Default DSH desktop port is printed in the runtime context; the page only answers loopback requests.)
 
-1. Create a group bot: **Group → Settings → Bots → Add bot → Custom bot**, then copy the webhook URL.
-2. Paste it into **Webhook 地址**; add the signing secret if the bot has 签名校验 enabled.
-3. Click **发送测试卡片** and check the group.
-4. Click **保存并生效** — the config is written to the profile patch and hot-reloaded.
+1. Every channel is a card of its own: **tick the switch → fill the URL/credentials → 发送测试消息 → 保存并生效**.
+   A channel's switch only affects that channel; an enabled-but-empty channel is skipped
+   (`已启用但未配置` in the log) instead of breaking the rest.
+2. Per-platform setup (how to obtain each webhook/token) lives in [docs/channels.md](docs/channels.md).
 
 The page also works as read-only health panel when `config-editor` is not mounted (e.g. headless profiles).
 
-### Configuration reference
+### Channels
+
+| Channel | Fields | Notes |
+|---|---|---|
+| `feishu` | `webhooks[]`, `secret` | Feishu group bot; `secret` enables signing |
+| `wecom` | `webhooks[]` | WeCom group bot (markdown) |
+| `dingtalk` | `webhooks[]`, `secret` | DingTalk custom bot, signed automatically |
+| `slack` | `webhooks[]` | Slack Incoming Webhook (blocks + coloured attachment) |
+| `discord` | `webhooks[]` | Discord webhook (embed) |
+| `telegram` | `botToken`, `chatIds[]` | Bot API `sendMessage`, multiple chats |
+| `email` | `host`, `port`, `secure`, `user`, `pass`, `to[]` | Built-in SMTP client; `pass` is an app password |
+| `webhook` | `webhooks[]`, `secret` | Generic JSON POST; `secret` goes in `X-Feishu-Notify-Secret` |
+
+Each one takes `enabled: true|false`. Old 0.1–0.2 profiles with a top-level `webhook`/`secret`
+keep working — they are read as the Feishu channel.
+
+```yaml
+channels:
+  feishu: { enabled: true, webhooks: ['https://open.feishu.cn/open-apis/bot/v2/hook/xxx'], secret: '' }
+  dingtalk: { enabled: true, webhooks: ['https://oapi.dingtalk.com/robot/send?access_token=xxx'], secret: 'SECxxx' }
+  email: { enabled: true, host: smtp.qq.com, port: 465, secure: true, user: you@qq.com, pass: app-password, to: [you@example.com] }
+```
+
+### Global settings
 
 | Field | Default | Meaning |
 |---|---|---|
-| `webhook` | `[]` | One or more bot URLs. Empty = idle (page only). |
-| `secret` | `''` | Signing key; empty = unsigned. |
 | `events` | `[completed, error, blocked]` | Which `turn/end` reasons notify. |
 | `notifyApprovals` | `true` | Push `🔐 等待你确认` when a tool needs approval. |
 | `notifyUserQuestions` | `true` | Push `❓ 等待你回答` with the question text when the agent calls `ask_user_question`. |
 | `notifyGoalBlocked` | `false` | Push `⛔ 目标受阻` when a goal enters `blocked`. |
 | `notifySubagents` | `false` | Also notify child-agent turns. |
 | `minDurationMs` | `0` | Skip turns shorter than this. |
-| `format` | `card` | `card` (interactive) or `text`. |
-| `maxChars` | `400` | Final-answer excerpt length in the card. |
+| `format` | `card` | `card` (rich) or `text`; each channel maps it to its own format. |
+| `maxChars` | `400` | Final-answer excerpt length. |
 | `titlePrefix` | `DSH` | Title fallback when no project name. |
-| `timeoutMs` | `8000` | Per-request timeout. |
-| `uiPrefix` | `/plugins/feishu-notify` | Settings page route. |
-| `logFile` | `''` | Optional log file; the page always shows the in-memory tail. |
 
 ## How it works
 

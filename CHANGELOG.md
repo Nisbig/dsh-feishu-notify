@@ -4,6 +4,40 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] — 2026-11-04
+
+Multi-channel delivery with independent per-channel switches.
+
+### Added
+
+- **8 channels**: Feishu, WeCom (企业微信), DingTalk (钉钉, signed), Slack (blocks),
+  Discord (embeds), Telegram (multi chat id), email over SMTP, and a generic
+  webhook that posts neutral JSON.
+- `channels.<id>.enabled` gives every channel its own switch; enabling one never
+  affects the others, and a channel that is enabled but has no target is skipped
+  with a log line instead of failing the dispatch.
+- Built-in zero-dependency SMTP client (direct TLS, STARTTLS, `AUTH LOGIN`,
+  UTF-8 `text/plain`, RFC 2047 subjects).
+- The settings page now renders one card per channel from the server-provided
+  channel descriptors, with per-channel docs links and a “test this channel”
+  selector.
+- `POST /api/test` accepts `channel` to test a single channel.
+
+### Changed
+
+- Config shape is now `channels.<id>.*`. Top-level `webhook` / `secret` from
+  0.1–0.2 are still read as the Feishu channel, so existing profiles keep working.
+- Secrets are still never sent to the browser: channel views expose only
+  `xxxSet` booleans.
+- Feishu card/text rendering moved into `lib/channels/feishu.js`; `lib/notify.js`
+  is now channel-neutral.
+
+### Tests
+
+- 94 tests (was 77), including a fake SMTP server, per-channel payload checks,
+  dispatch enable/disable/unconfigured/`only` behaviour, and the fallback YAML
+  writer with nested channel config.
+
 ## [0.2.0] — 2026-11-04
 
 Notifications for events that need the user, not just finished turns.

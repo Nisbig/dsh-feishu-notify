@@ -1,32 +1,53 @@
 # 组合包 patch：由插件管理器（plugin_manager / dsh plugin add）插入 profile。
 # 行 id 固定为 feishu-notify，设置页保存的配置会写进同 id 的覆盖行。
+#
+# 每个渠道独立开关（enabled）与独立配置；只开了开关但没填地址的渠道会被跳过。
+# 兼容旧版：顶层 webhook/secret 仍会被当作飞书渠道读取。
 - insert:
     - id: feishu-notify
       name: 'dsh-feishu-notify'
       config:
-        # 飞书群自定义机器人地址；留空则插件空转，只提供设置页。
-        webhook: []
-        # 机器人开启「签名校验」时填写。
-        secret: ''
+        channels:
+          feishu:
+            enabled: false
+            webhooks: []
+            secret: ''
+          wecom:
+            enabled: false
+            webhooks: []
+          dingtalk:
+            enabled: false
+            webhooks: []
+            secret: ''
+          slack:
+            enabled: false
+            webhooks: []
+          discord:
+            enabled: false
+            webhooks: []
+          telegram:
+            enabled: false
+            botToken: ''
+            chatIds: []
+          email:
+            enabled: false
+            host: ''
+            port: 465
+            secure: true
+            user: ''
+            pass: ''
+            to: []
+          webhook:
+            enabled: false
+            webhooks: []
+            secret: ''
         # 需要通知的 turn/end 原因：completed / error / blocked / aborted / max-tokens / interrupted / forked
         events: [completed, error, blocked]
         # 需要用户处理的提醒：审批请求 / Agent 提问 / 目标受阻
         notifyApprovals: true
         notifyUserQuestions: true
         notifyGoalBlocked: false
-        # 是否也通知子 agent 的轮次。
-        notifySubagents: false
-        # 短于该毫秒数的轮次不通知（0 = 不限制）。
-        minDurationMs: 0
-        # card = 交互卡片，text = 纯文本。
+        # card = 富文本（卡片/Markdown/embed），text = 纯文本
         format: card
-        # 卡片中最终回答的截断长度。
-        maxChars: 400
-        # 标题前缀（没有项目名时使用）。
-        titlePrefix: DSH
-        # 单次 HTTP 超时（毫秒）。
-        timeoutMs: 8000
-        # 内置设置页的路由前缀。
-        uiPrefix: /plugins/feishu-notify
-        # 调试日志文件；留空则只保留内存日志（设置页可见最近 200 条）。
+        # 其它：notifySubagents / minDurationMs / maxChars / titlePrefix / timeoutMs / uiPrefix / logFile
         logFile: ''

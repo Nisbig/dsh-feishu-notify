@@ -1,7 +1,7 @@
 {
   "name": "dsh-feishu-notify",
-  "version": "0.2.0",
-  "description": "Feishu (Lark) group-bot notifications when a DSH session finishes a turn, with a built-in web settings page.",
+  "version": "0.3.0",
+  "description": "Push DSH turn-completion and needs-your-input notifications to Feishu, WeCom, DingTalk, Slack, Discord, Telegram, email or any webhook — each channel with its own switch and a built-in web settings page.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

@@ -94,6 +94,19 @@ export function fakeResponse() {
   }
 }
 
+/** 测试里创建过的 mock 服务器；由 `closeAllServers()` 兜底关闭，避免进程挂住。 */
+const openServers = new Set()
+
+/** 关闭所有仍打开的 mock 服务器。 */
+export async function closeAllServers() {
+  const servers = [...openServers]
+  openServers.clear()
+  await Promise.all(servers.map((server) => new Promise((resolve) => {
+    server.closeAllConnections?.()
+    server.close(() => resolve())
+  })))
+}
+
 /** 起一个收集请求的 mock webhook。 */
 export async function webhookServer() {
   const received = []
@@ -111,10 +124,12 @@ export async function webhookServer() {
       }
       received.push(parsed)
       res.writeHead(200, { 'Content-Type': 'application/json' })
-      res.end(JSON.stringify({ code: 0, msg: 'success' }))
+      // 同时给出飞书（code）与企业微信/钉钉（errcode）的成功码，方便共用同一个 mock
+      res.end(JSON.stringify({ code: 0, errcode: 0, msg: 'success', errmsg: 'success' }))
     })
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  openServers.add(server)
   const { port } = server.address()
   return {
     url: `http://127.0.0.1:${port}/hook`,
@@ -122,6 +137,7 @@ export async function webhookServer() {
     // 先断开 keep-alive 连接，否则 close() 会一直等下去，测试进程挂住
     close: () =>
       new Promise((resolve) => {
+        openServers.delete(server)
         server.closeAllConnections?.()
         server.close(() => resolve())
       }),

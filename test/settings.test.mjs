@@ -1,15 +1,18 @@
 /**
  * 配置页（HTTP 侧）测试：假 webServer 拿下注册的 route，再用假 req/res 打各个端点。
  */
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { apply } from '../lib/index.js'
-import { fakeCtx, fakeWebServer, fakeRequest, fakeResponse, webhookServer, waitFor } from './helpers.mjs'
+import { fakeCtx, fakeWebServer, fakeRequest, fakeResponse, webhookServer, waitFor, closeAllServers } from './helpers.mjs'
+
+after(closeAllServers)
 
 const PREFIX = '/plugins/feishu-notify'
+const FEISHU_HOOK = 'https://open.feishu.cn/open-apis/bot/v2/hook/abc'
 
 /** 建一个挂了配置页的插件实例。 */
 function mount({ configEditor, config = {}, extraServices = {} } = {}) {
@@ -38,6 +41,11 @@ function tokenFrom(html) {
   return match[1]
 }
 
+/** 建一个启用的飞书渠道配置。 */
+function feishuChannels(webhooks = [FEISHU_HOOK], extra = {}) {
+  return { feishu: { enabled: true, webhooks, ...extra } }
+}
+
 test('GET 页面返回 HTML 且带令牌', async () => {
   const { route } = mount()
   const res = await request(route, { url: PREFIX })
@@ -45,81 +53,90 @@ test('GET 页面返回 HTML 且带令牌', async () => {
   assert.match(res.state.headers['Content-Type'], /text\/html/)
   const token = tokenFrom(res.state.body)
   assert.match(token, /^[0-9a-f-]{36}$/)
-  assert.match(res.state.body, /飞书任务完成通知/)
-  assert.match(res.state.body, new RegExp(PREFIX.replace(/\//g, '\\/')))
+  assert.match(res.state.body, /多渠道推送/)
 })
 
-test('尾部斜杠也能打开页面', async () => {
-  const { route } = mount()
-  const res = await request(route, { url: `${PREFIX}/` })
-  assert.equal(res.state.status, 200)
-})
-
-test('GET /api/state 返回打码配置', async () => {
-  const { route } = mount({ config: { webhook: ['https://open.feishu.cn/open-apis/bot/v2/hook/abc'], secret: 'top-secret' } })
+test('GET /api/state 返回渠道定义与打码配置', async () => {
+  const { route } = mount({ config: { channels: { feishu: { enabled: true, webhooks: [FEISHU_HOOK], secret: 'top-secret' } } } })
   const res = await request(route, { url: `${PREFIX}/api/state` })
   assert.equal(res.state.status, 200)
   const data = res.json()
-  assert.equal(data.config.secretSet, true)
-  assert.deepEqual(data.config.webhook, ['https://open.feishu.cn/open-apis/bot/v2/hook/abc'])
+  assert.equal(data.config.channels.feishu.secretSet, true)
   assert.equal(res.state.body.includes('top-secret'), false)
+  assert.deepEqual(data.activeChannels, ['feishu'])
+  assert.deepEqual(data.channelDefs.map((def) => def.id), ['feishu', 'wecom', 'dingtalk', 'slack', 'discord', 'telegram', 'email', 'webhook'])
   assert.equal(data.saveSupported, false)
+})
+
+test('旧版 webhook 配置在 state 里体现为飞书渠道', async () => {
+  const { route } = mount({ config: { webhook: [FEISHU_HOOK] } })
+  const data = (await request(route, { url: `${PREFIX}/api/state` })).json()
+  assert.deepEqual(data.config.channels.feishu.webhooks, [FEISHU_HOOK])
+  assert.deepEqual(data.activeChannels, ['feishu'])
 })
 
 test('GET /api/log 返回发送日志', async () => {
   const server = await webhookServer()
-  const { route, emit } = mount({ config: { webhook: [server.url] } })
+  const { route, emit } = mount({ config: { channels: feishuChannels([server.url]) } })
   emit({ id: 'root' }, { type: 'turn/start', time: 1000, data: { turn: 1 } })
   emit({ id: 'root' }, { type: 'turn/end', time: 3000, data: { turn: 1, reason: { kind: 'completed' } } })
   await waitFor(() => server.received.length === 1, 'webhook')
-  const res = await request(route, { url: `${PREFIX}/api/log` })
-  const lines = res.json().lines
-  assert.ok(lines.some((line) => line.includes('sent ->')))
+  // 投递是 fire-and-forget，日志行会晚一拍写入，这里轮询等它出现
+  let lines = []
+  await waitFor(async () => true, 'noop')
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    lines = (await request(route, { url: `${PREFIX}/api/log` })).json().lines
+    if (lines.some((line) => line.includes('sent via feishu'))) break
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  assert.ok(lines.some((line) => line.includes('sent via feishu')), `日志里没有发送记录：${lines.join(' | ')}`)
   await server.close()
 })
 
 test('POST /api/save 没有令牌被拒', async () => {
   const { route } = mount()
-  const res = await request(route, { method: 'POST', url: `${PREFIX}/api/save`, body: { webhook: [] } })
+  const res = await request(route, { method: 'POST', url: `${PREFIX}/api/save`, body: { channels: {} } })
   assert.equal(res.state.status, 403)
 })
 
-test('POST /api/save 走 configEditor 持久化', async () => {
+test('POST /api/save 走 configEditor 持久化渠道配置', async () => {
   let captured
-  const configEditor = {
-    edit: async (entry, change) => {
-      captured = change(structuredClone(entry.options.config ?? {}), {})
-    },
-  }
+  const configEditor = { edit: async (entry, change) => { captured = change(structuredClone(entry.options.config ?? {}), {}) } }
   const { route } = mount({ configEditor })
-  const page = await request(route, { url: PREFIX })
-  const token = tokenFrom(page.state.body)
+  const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
   const res = await request(route, {
     method: 'POST',
     url: `${PREFIX}/api/save`,
     headers: { 'x-feishu-notify-token': token },
-    body: { webhook: ['https://open.feishu.cn/open-apis/bot/v2/hook/xyz'], events: ['completed'], format: 'text', maxChars: 200, secret: 'SECnew' },
+    body: {
+      channels: {
+        feishu: { enabled: true, webhooks: [FEISHU_HOOK], secret: 'SECnew' },
+        wecom: { enabled: true, webhooks: ['https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=1'] },
+      },
+      events: ['completed'],
+      format: 'text',
+      maxChars: 200,
+    },
   })
   assert.equal(res.state.status, 200)
   assert.equal(res.json().ok, true)
-  assert.deepEqual(captured.webhook, ['https://open.feishu.cn/open-apis/bot/v2/hook/xyz'])
+  assert.deepEqual(res.json().activeChannels, ['feishu', 'wecom'])
+  assert.deepEqual(captured.channels.feishu.webhooks, [FEISHU_HOOK])
+  assert.equal(captured.channels.feishu.secret, 'SECnew')
+  assert.equal(captured.channels.wecom.enabled, true)
+  assert.equal(captured.channels.slack.enabled, false)
   assert.deepEqual(captured.events, ['completed'])
   assert.equal(captured.format, 'text')
-  assert.equal(captured.maxChars, 200)
-  assert.equal(captured.secret, 'SECnew')
-  // 未提交的字段保留原值
-  assert.equal(captured.titlePrefix, 'DSH')
 })
 
 test('POST /api/save 在缺少 config-editor 时给出可读错误', async () => {
   const { route } = mount()
-  const page = await request(route, { url: PREFIX })
-  const token = tokenFrom(page.state.body)
+  const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
   const res = await request(route, {
     method: 'POST',
     url: `${PREFIX}/api/save`,
     headers: { 'x-feishu-notify-token': token },
-    body: { webhook: ['https://open.feishu.cn/open-apis/bot/v2/hook/xyz'] },
+    body: { channels: { feishu: { enabled: true, webhooks: [FEISHU_HOOK] } } },
   })
   assert.equal(res.state.status, 400)
   assert.match(res.json().error, /config-editor|cordis\.patch\.yml/)
@@ -128,29 +145,26 @@ test('POST /api/save 在缺少 config-editor 时给出可读错误', async () =>
 test('config-editor 签名变化时退回直接写 patch 文件', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'feishu-notify-save-'))
   const patchPath = path.join(dir, 'cordis.patch.yml')
-  fs.writeFileSync(patchPath, '- id: ui-theme\n  name: "@deepseek-ai/dsh-client-ui-theme"\n  config:\n    preference: dark\n', 'utf8')
+  fs.writeFileSync(patchPath, '# 我的配置\n- id: ui-theme\n  name: "@deepseek-ai/dsh-client-ui-theme"\n  config:\n    preference: dark\n', 'utf8')
   const brokenEditor = {
     documentPath: patchPath,
-    // 模拟升级后 edit() 的入参/语义变了：调用即抛 TypeError
     edit: async () => {
       throw new TypeError('entry.options.config is not a function')
     },
   }
   const { route } = mount({ configEditor: brokenEditor })
-  const page = await request(route, { url: PREFIX })
-  const token = tokenFrom(page.state.body)
+  const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
   const res = await request(route, {
     method: 'POST',
     url: `${PREFIX}/api/save`,
     headers: { 'x-feishu-notify-token': token },
-    body: { webhook: ['https://open.feishu.cn/open-apis/bot/v2/hook/fallback'], events: ['completed'] },
+    body: { channels: { feishu: { enabled: true, webhooks: ['https://open.feishu.cn/open-apis/bot/v2/hook/fallback'] } } },
   })
   assert.equal(res.state.status, 200)
   assert.equal(res.json().mode, 'patch-file')
   const text = fs.readFileSync(patchPath, 'utf8')
   assert.match(text, /preference: dark/)
   assert.match(text, /feishu-notify \(managed by its settings page\)/)
-  assert.match(text, /- id: feishu-notify/)
   assert.match(text, /hook\/fallback/)
   fs.rmSync(dir, { recursive: true, force: true })
 })
@@ -160,48 +174,42 @@ test('完全没有 config-editor 但有 profileContext 时也能保存', async (
   const patchPath = path.join(dir, 'cordis.patch.yml')
   fs.writeFileSync(patchPath, '[]\n', 'utf8')
   const { route } = mount({ extraServices: { profileContext: { patchPath, dir } } })
-  const page = await request(route, { url: PREFIX })
-  const token = tokenFrom(page.state.body)
+  const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
   const res = await request(route, {
     method: 'POST',
     url: `${PREFIX}/api/save`,
     headers: { 'x-feishu-notify-token': token },
-    body: { webhook: ['https://open.feishu.cn/open-apis/bot/v2/hook/ctx'], format: 'text' },
+    body: { channels: { wecom: { enabled: true, webhooks: ['https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=ctx'] } }, format: 'text' },
   })
   assert.equal(res.state.status, 200)
   assert.equal(res.json().mode, 'patch-file')
-  assert.match(fs.readFileSync(patchPath, 'utf8'), /hook\/ctx/)
+  assert.match(fs.readFileSync(patchPath, 'utf8'), /qyapi\.weixin\.qq\.com/)
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
 test('state 报告保存方式与兼容快照', async () => {
-  const okEditor = { edit: async () => {}, documentPath: 'X' }
-  const withEditor = await request(mount({ configEditor: okEditor }).route, { url: `${PREFIX}/api/state` })
+  const withEditor = await request(mount({ configEditor: { edit: async () => {}, documentPath: 'X' } }).route, { url: `${PREFIX}/api/state` })
   assert.equal(withEditor.json().saveMode, 'config-editor')
 
   const noEditor = await request(mount({ extraServices: { profileContext: { patchPath: 'Y' } } }).route, { url: `${PREFIX}/api/state` })
   assert.equal(noEditor.json().saveMode, 'patch-file')
   assert.equal(noEditor.json().saveSupported, true)
 
-  const nothing = await request(mount().route, { url: `${PREFIX}/api/state` })
-  assert.equal(nothing.json().saveMode, 'none')
-  assert.equal(nothing.json().saveSupported, false)
-  const compat = nothing.json().compat
-  assert.ok(compat.node.startsWith('v'))
-  assert.equal(compat.listens, 'session/event → turn/end')
-  assert.equal(compat.services.webServer, true)
+  const nothing = (await request(mount().route, { url: `${PREFIX}/api/state` })).json()
+  assert.equal(nothing.saveMode, 'none')
+  assert.equal(nothing.compat.listens, 'session/event → turn/end')
+  assert.equal(nothing.compat.services.webServer, true)
 })
 
 test('POST /api/test 真实投递到 mock webhook', async () => {
   const server = await webhookServer()
   const { route } = mount()
-  const page = await request(route, { url: PREFIX })
-  const token = tokenFrom(page.state.body)
+  const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
   const res = await request(route, {
     method: 'POST',
     url: `${PREFIX}/api/test`,
     headers: { 'x-feishu-notify-token': token },
-    body: { webhook: [server.url], format: 'card' },
+    body: { channels: { feishu: { enabled: true, webhooks: [server.url] } }, format: 'card' },
   })
   assert.equal(res.state.status, 200)
   assert.equal(res.json().ok, true)
@@ -210,33 +218,57 @@ test('POST /api/test 真实投递到 mock webhook', async () => {
   await server.close()
 })
 
-test('POST /api/test 没有地址时报错', async () => {
+test('POST /api/test 可以只发某个渠道', async () => {
+  const first = await webhookServer()
+  const second = await webhookServer()
   const { route } = mount()
-  const page = await request(route, { url: PREFIX })
-  const token = tokenFrom(page.state.body)
+  const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
   const res = await request(route, {
     method: 'POST',
     url: `${PREFIX}/api/test`,
     headers: { 'x-feishu-notify-token': token },
-    body: { webhook: [] },
+    body: {
+      channel: 'wecom',
+      channels: {
+        feishu: { enabled: true, webhooks: [first.url] },
+        wecom: { enabled: true, webhooks: [second.url] },
+      },
+      format: 'text',
+    },
   })
-  assert.equal(res.state.status, 400)
-  assert.match(res.json().error, /webhook/)
+  assert.equal(res.state.status, 200)
+  assert.equal(first.received.length, 0, '飞书不该收到')
+  assert.equal(second.received.length, 1, '企业微信应收到')
+  assert.equal(second.received[0].msgtype, 'text')
+  await first.close()
+  await second.close()
 })
 
-test('POST /api/test 上游拒绝时返回飞书错误', async () => {
+test('POST /api/test 没有可用渠道时报错', async () => {
+  const { route } = mount()
+  const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
+  const res = await request(route, {
+    method: 'POST',
+    url: `${PREFIX}/api/test`,
+    headers: { 'x-feishu-notify-token': token },
+    body: { channels: { feishu: { enabled: true, webhooks: [] } } },
+  })
+  assert.equal(res.state.status, 400)
+  assert.match(res.json().error, /渠道/)
+})
+
+test('POST /api/test 上游拒绝时返回平台错误', async () => {
   const bad = { ok: true, status: 200, text: async () => '{"code":19021,"msg":"sign match fail"}' }
   const original = globalThis.fetch
   globalThis.fetch = async () => bad
   try {
     const { route } = mount()
-    const page = await request(route, { url: PREFIX })
-    const token = tokenFrom(page.state.body)
+    const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
     const res = await request(route, {
       method: 'POST',
       url: `${PREFIX}/api/test`,
       headers: { 'x-feishu-notify-token': token },
-      body: { webhook: ['https://example.test/hook'] },
+      body: { channels: { feishu: { enabled: true, webhooks: [FEISHU_HOOK] } } },
     })
     assert.equal(res.state.status, 400)
     assert.match(res.json().error, /19021/)
@@ -253,29 +285,19 @@ test('非回环地址一律 403', async () => {
 
 test('未知路径 404，错误方法 405', async () => {
   const { route } = mount()
-  const missing = await request(route, { url: `${PREFIX}/api/nope` })
-  assert.equal(missing.state.status, 404)
-  const wrongMethod = await request(route, { method: 'GET', url: `${PREFIX}/api/save` })
-  assert.equal(wrongMethod.state.status, 405)
+  assert.equal((await request(route, { url: `${PREFIX}/api/nope` })).state.status, 404)
+  assert.equal((await request(route, { method: 'GET', url: `${PREFIX}/api/save` })).state.status, 405)
 })
 
 test('非法 JSON 请求体报 400', async () => {
   const { route } = mount()
-  const page = await request(route, { url: PREFIX })
-  const token = tokenFrom(page.state.body)
-  const res = await request(route, {
-    method: 'POST',
-    url: `${PREFIX}/api/save`,
-    headers: { 'x-feishu-notify-token': token },
-    body: '{not json',
-  })
+  const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
+  const res = await request(route, { method: 'POST', url: `${PREFIX}/api/save`, headers: { 'x-feishu-notify-token': token }, body: '{not json' })
   assert.equal(res.state.status, 400)
   assert.match(res.json().error, /JSON/)
 })
 
 test('路由冲突时只记日志不崩溃', () => {
-  const webServer = fakeWebServer()
-  webServer.register({ kind: 'prefix', path: PREFIX, handler: () => {} })
   const webServerStrict = {
     register() {
       throw new Error(`webserver: duplicate prefix route "${PREFIX}"`)

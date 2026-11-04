@@ -18,7 +18,8 @@ session session-xxxx · D:\projects\日常
 
 ## 特性
 
-- **自带配置页** `/plugins/feishu-notify`：填 webhook、勾选要通知的结果、一键发测试卡片、看发送日志。保存走 DSH 的 `configEditor`，写进 profile patch 并由 HMR 即时生效，**不用重启**。
+- **八个渠道，各自独立开关**：飞书、企业微信、钉钉（自动加签）、Slack、Discord、Telegram、邮件（内置 SMTP）、通用 Webhook。开一个不影响另一个，只开开关没填地址只会被跳过。
+- **自带配置页** `/plugins/feishu-notify`：每个渠道一张卡片，填地址、一键发测试消息、看发送日志。保存走 DSH 的 `configEditor`，写进 profile patch 并由 HMR 即时生效，**不用重启**。
 - **不止“成功”一种结果**：`completed` / `error` / `blocked` / `aborted` / `max-tokens` / `interrupted` / `forked`，各有图标、文案与卡片配色。
 - **需要你处理时也会提醒**：工具调用等授权（`🔐 等待你确认`）、Agent 用 `ask_user_question` 提问（`❓ 等待你回答`，卡片里直接带问题正文）、目标受阻（`⛔ 目标受阻`，需手动开启）。这三类不受「最短耗时」限制，也不因子 agent 过滤而漏掉。
 - **卡片或纯文本**：项目、任务、耗时、工具调用次数、最终回答摘要、session id。
@@ -62,26 +63,48 @@ dsh plugin --profile <profile> add link:D:\path\to\dsh-feishu-notify
 http://127.0.0.1:<dsh 端口>/plugins/feishu-notify
 ```
 
-1. 建机器人：**群 → 设置 → 群机器人 → 添加机器人 → 自定义机器人**，复制 webhook 地址。
-2. 填进「Webhook 地址」；机器人开了「签名校验」则一并填密钥。
-3. 点「发送测试卡片」，去群里确认。
-4. 点「保存并生效」，配置写入 profile patch 并热重载。
+页面里每个渠道是一张独立卡片：**勾选开关 → 填地址/凭据 → 点「发送测试消息」→ 保存**。
+开关只影响自己那个渠道；只开开关不填地址会被跳过（日志显示 `已启用但未配置`），不会影响别的渠道。
+
+各平台怎么拿地址/凭据，见 [docs/channels.md](docs/channels.md)（飞书 / 企业微信 / 钉钉 / Slack / Discord / Telegram / 邮件 / 通用 Webhook）。
 
 没有挂载 `config-editor` 的 profile（例如 headless）里，这个页面退化成只读状态面板。
 
-### 配置项
+### 渠道配置
+
+每个渠道都支持 `enabled` 独立开关：
+
+| 渠道 | 字段 | 说明 |
+|---|---|---|
+| `feishu` | `webhooks[]`、`secret` | 飞书群自定义机器人；`secret` 用于签名校验 |
+| `wecom` | `webhooks[]` | 企业微信群机器人（markdown） |
+| `dingtalk` | `webhooks[]`、`secret` | 钉钉自定义机器人（自动加签） |
+| `slack` | `webhooks[]` | Slack Incoming Webhook（blocks + 彩色附件） |
+| `discord` | `webhooks[]` | Discord Webhook（embed） |
+| `telegram` | `botToken`、`chatIds[]` | Bot API sendMessage，可发多个 chat |
+| `email` | `host`、`port`、`secure`、`user`、`pass`、`to[]` | 内置 SMTP 客户端；`pass` 填授权码 |
+| `webhook` | `webhooks[]`、`secret` | 通用 JSON POST；`secret` 作为 `X-Feishu-Notify-Secret` 头 |
+
+```yaml
+channels:
+  feishu: { enabled: true, webhooks: ['https://open.feishu.cn/open-apis/bot/v2/hook/xxx'], secret: '' }
+  dingtalk: { enabled: true, webhooks: ['https://oapi.dingtalk.com/robot/send?access_token=xxx'], secret: 'SECxxx' }
+  email: { enabled: true, host: smtp.qq.com, port: 465, secure: true, user: you@qq.com, pass: 授权码, to: [you@example.com] }
+```
+
+> 旧版（0.1/0.2）的顶层 `webhook` + `secret` 仍会被当作飞书渠道读取，已有配置不用改。
+
+### 通用配置项
 
 | 字段 | 默认值 | 说明 |
 |---|---|---|
-| `webhook` | `[]` | 一个或多个机器人地址；空 = 空转（只剩配置页） |
-| `secret` | `''` | 加签密钥；空 = 不加签 |
 | `events` | `[completed, error, blocked]` | 哪些 `turn/end` 原因要通知 |
 | `notifyApprovals` | `true` | 工具授权请求时推 `🔐 等待你确认` |
 | `notifyUserQuestions` | `true` | Agent 调用 `ask_user_question` 时推 `❓ 等待你回答`（附问题正文） |
 | `notifyGoalBlocked` | `false` | 目标进入 `blocked` 时推 `⛔ 目标受阻` |
 | `notifySubagents` | `false` | 是否也通知子 agent |
 | `minDurationMs` | `0` | 短于该毫秒数的轮次不通知 |
-| `format` | `card` | `card` 交互卡片 / `text` 纯文本 |
+| `format` | `card` | `card` 富文本 / `text` 纯文本（各渠道按自己的能力映射） |
 | `maxChars` | `400` | 卡片里最终回答的截断长度 |
 | `titlePrefix` | `DSH` | 没有项目名时的标题前缀 |
 | `timeoutMs` | `8000` | 单次请求超时 |

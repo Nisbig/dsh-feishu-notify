@@ -1,10 +1,12 @@
 /**
  * 插件（通知侧）集成测试：真实 HTTP mock webhook + 假 ctx。
  */
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { apply } from '../lib/index.js'
-import { fakeCtx, webhookServer, waitFor, playTurn } from './helpers.mjs'
+import { fakeCtx, webhookServer, waitFor, playTurn, closeAllServers } from './helpers.mjs'
+
+after(closeAllServers)
 
 test('完成一轮 → 推一张卡片', async () => {
   const server = await webhookServer()
