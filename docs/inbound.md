@@ -38,10 +38,13 @@ Agent.followup(createUserMessage(...))  →  目标会话开跑
 
 ## 两种接收方式
 
-| 方式 | 需要公网地址 | 飞书后台选 | 适用 |
-|---|---|---|---|
-| `mode: ws`（推荐） | **不需要** | 事件与回调 → 订阅方式 → **使用长连接接收事件** | 本机/内网/NAT 后面；插件主动连飞书 |
-| `mode: webhook` | 需要（隧道 + 网关） | 发送至开发者服务器 + 请求地址 | 有稳定公网域名时 |
+配置页「飞书会话」卡片的第②块就是这三个选项，**选哪个都可以，不用手改 YAML**：
+
+| 配置页选项 | 配置值 | 需要公网地址 | 飞书后台选 | 适用 |
+|---|---|---|---|---|
+| 长连接 | `enabled: true`、`mode: ws` | **不需要** | 事件与回调 → 订阅方式 → **使用长连接接收事件** | 本机/内网/NAT 后面；插件主动连飞书（**推荐**） |
+| 公网 URL 回调 | `enabled: true`、`mode: webhook` | 需要（隧道 + 网关） | 发送至开发者服务器 + 请求地址 | 有稳定公网域名时 |
+| 只发通知 | `enabled: false` | 不需要 | 不用配 | 只想收任务完成提示，不双向对话 |
 
 长连接模式用官方 `@larksuiteoapi/node-sdk` 的 `WSClient` + `EventDispatcher`，SDK 负责解密与验签：
 
@@ -112,9 +115,9 @@ node scripts/probe-gateway.mjs https://xxxx
 |---|---|---|
 | `inbound.enabled` | `false` | 总闸；关掉时回调端点直接 404 |
 | `inbound.dryRun` | `true` | 只校验 + 记日志 + 回执，**不真的执行** |
-| `inbound.allowedChatIds` | `[]` | 空 = 全部拒绝；填群 `chat_id` 才生效 |
+| `inbound.allowedChatIds` | `[]` | 空 = 全部拒绝；在配置页「飞书会话 → ③ 允许哪些会话下指令」里点选（单聊、群聊都能选，也可以「与推送目标一致」） |
 | `inbound.allowedUserIds` | `[]` | 空 = 不限制发送者；建议填自己的 `open_id` |
-| `inbound.commandPrefix` | `#dsh` | 必须以它开头，避免群里闲聊触发 |
+| `inbound.commandPrefix` | `#dsh` | 必须以它开头，避免群里闲聊触发；`requirePrefix: false` 则整条消息都算指令（直发模式） |
 | `inbound.maxPerMinute` | `6` | 单群限流 |
 | `inbound.sessionId` | `''` | 指定目标会话；空 = 最近一个根会话 |
 
@@ -129,6 +132,9 @@ DSH 执行任务**——包括读写文件、跑命令、联网。所以：
 ## 已知边界
 
 - 只处理 `im.message.receive_v1` 里的文本；图片/文件/富文本暂不解析。
+- **飞书没有「列出机器人全部单聊」的接口**，所以私聊会话只能靠入站消息记下来（存在
+  `~/.dsh/dsh-feishu-notify.chats.json`，只有 chat_id / 名字 / 类型）；已经写进配置的会话会用
+  `im/v1/chats/:chat_id` 查一次类型，查不到就先显示「已配置」。
 - 群名字、发送者昵称都需要额外 API 才拿得到，目前只用 id。
 - 回执走已有的 webhook 机器人（如果配了），不调 `im/v1/messages`，因此不需要额外发消息权限。
 - 目标会话是「最近一个根会话」时，如果 GUI 里有多个会话，可能不是你想的那个；建议显式配 `sessionId`。

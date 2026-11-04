@@ -4,6 +4,80 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.0] — 2026-11-05
+
+The settings page now covers the whole Feishu setup: **which chat** (group or DM),
+**how** replies come back, and **how much** of the answer to send.
+
+### Added
+
+- **Chat picker (group / DM).** The Feishu card no longer asks you to paste
+  `chat_id`s. A new 「飞书会话」 card lists chats as removable chips and fills a
+  dropdown with two groups — 单聊 and 群聊 — plus a manual `chat_id` field for
+  anything the API cannot see. Sources:
+  - `GET /open-apis/im/v1/chats` for the groups the bot is in;
+  - `GET /open-apis/im/v1/chats/:chat_id` to resolve the mode of a chat that is
+    configured but never talked to the bot (Feishu never lists a bot's DMs);
+  - an on-disk catalogue (`~/.dsh/dsh-feishu-notify.chats.json`) of every chat
+    that has messaged the bot, which is the only way a DM ever shows up.
+- **`GET /api/chats`** — returns the merged catalogue; `?refresh=1` bypasses the
+  60-second cache. Permission failures come back as a readable hint
+  (`im:chat:readonly`) instead of a bare `code=99991672`.
+- **`POST /api/chat-test`** — send a card to one specific chat without saving
+  the configuration first ("给选中的发测试").
+- **Receive mode is a three-way choice**: 只发通知 / 长连接 / 公网 URL 回调.
+  The old checkbox + dropdown pair is gone; the long-connection option explains
+  why it needs no public address, and the callback option names the exact URL.
+- **Content detail switch (`includeDetails`).** Off = drop duration, tool count,
+  clock time and the `session · cwd` footer, keeping only project, prompt,
+  result and the answer. The answer-length field is now a picker
+  (完整展开 / 4000 / 1500 / 600 / 200 字) and defaults to 完整展开.
+- `DSH_NOTIFY_INCLUDE_DETAILS` in the `.env` layer.
+
+### Fixed
+
+- **Saving from the page no longer erases settings.** `rawFrom()` used to write
+  back only the fields the form knew about, so every save dropped `inbound`,
+  `logFile` and `uiPrefix` from the YAML. All of them (plus `includeDetails`)
+  are now preserved.
+- Missing `feishu-notify` / `subagent-model-selection-settings` entries in a
+  profile patch could silently disable the plugin; both are restored and the
+  YAML is validated with a parser.
+
+### Tests
+
+- 165 tests (was 148): chat-kind detection, catalogue dedupe/merge, paging and
+  permission errors for `im/v1/chats`, single-chat lookup, the chat picker and
+  `chat-test` routes, and the trimmed-content summary.
+
+## [0.9.0] — 2026-11-05
+
+- `inbound.requirePrefix: false` — direct mode: anything the whitelisted chat
+  says becomes the command (no `#dsh` needed).
+- `maxChars` defaults to `0` (no truncation, hard cap raised to 20 000 chars),
+  so long answers arrive complete.
+- The acknowledgement message echoes the full command (up to 600 chars).
+
+## [0.8.0] — 2026-11-05
+
+- Inbound is configurable from the page (enable, dry-run, prefix, target
+  session, rate limit, whitelists) instead of hand-edited YAML.
+- Feishu card restyled: one line for `⏱ duration · tools`, a divider before the
+  answer, footer with time / session / cwd.
+
+## [0.7.0] — 2026-11-05
+
+- One identity for both directions: with `useAppBot: true` the application bot
+  sends through `im/v1/messages`, so notifications and `@`-mentions no longer
+  look like two different bots.
+- Injected user messages are built locally (`crypto.randomUUID()`), removing the
+  `@deepseek-ai/dsh-llm` import that failed for `file://` installs.
+
+## [0.6.0] — 2026-11-05
+
+- Receive `@bot` events over a **long connection** (`WSClient`), no public URL,
+  no tunnel.
+
 ## [0.5.3] — 2026-11-04
 
 Fix for the real console failure: `返回数据不是合法的JSON格式`.

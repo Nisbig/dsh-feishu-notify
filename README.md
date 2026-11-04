@@ -20,6 +20,9 @@ session session-xxxx · D:\projects\日常
 
 - **Eight channels, each with its own switch**: Feishu, WeCom, DingTalk (signed), Slack, Discord, Telegram, email (built-in SMTP) and a generic webhook. Enabling one never touches another, and an enabled-but-unconfigured channel is skipped instead of failing the dispatch.
 - **Built-in settings page** at `/plugins/feishu-notify` — one card per channel, live test message, send log. Saves through DSH's `configEditor`, so the profile patch stays valid and hot-reloads (no restart).
+- **Pick the group or DM** — no more copying `chat_id`s. The 「飞书会话」 card turns targets into removable chips and fills a dropdown split into 单聊 / 群聊; a chat that never talked to the bot is resolved through `im/v1/chats/:chat_id`, and anything else can be pasted by hand. One chat can be tested on its own.
+- **Receive mode is a choice, not a config key**: push only / long connection (no public URL) / public URL callback — with the reason and the exact callback URL spelled out.
+- **Content detail is a switch**: full or trimmed-to-N-characters answer, and whether to include duration, tool count and workspace path.
 - **Turn outcomes, not just success**: `completed` / `error` / `blocked` / `aborted` / `max-tokens` / `interrupted` / `forked`, each with its own emoji, label and card colour.
 - **Pings when it needs you**: tool-approval requests (`🔐 等待你确认`), `ask_user_question` prompts (`❓ 等待你回答`, with the question text in the card) and blocked goals (`⛔ 目标受阻`, opt-in). These bypass `minDurationMs` and the subagent filter.
 - **Rich card or plain text**: project, task, duration, tool-call count, final answer excerpt, session id.
@@ -75,6 +78,40 @@ http://127.0.0.1:<dsh port>/plugins/feishu-notify
 
 The page also works as read-only health panel when `config-editor` is not mounted (e.g. headless profiles).
 
+### Feishu chats and receive mode
+
+The 「飞书会话」 card answers two questions: **where do notifications go** and **how do replies come back**.
+
+**① Notification target (`receiveChatIds`)** — picked, not typed:
+
+| Source in the list | Where it comes from |
+|---|---|
+| 单聊 (DM) | Chats recorded from inbound messages, or the type returned by `im/v1/chats/:chat_id`. Feishu has **no** API that lists a bot's DMs |
+| 群聊 (group) | `GET /open-apis/im/v1/chats` — the groups the bot belongs to |
+| 已配置 (configured) | A `chat_id` already present in `receiveChatIds` / `allowedChatIds` that has never messaged the bot |
+
+The catalogue lives in `~/.dsh/dsh-feishu-notify.chats.json` (chat id, name and kind only — no message content). Tell a DM anything once and it becomes selectable; a pasted `chat_id` works too, and 「给选中的发测试」 sends a real card to the selected chat without saving first.
+
+> Sending to a group the bot was removed from fails with `230002 Bot/User can NOT be out of the chat`; the log names the `chat_id`.
+
+**② Receive mode**
+
+| Option | Meaning |
+|---|---|
+| 只发通知 | `inbound.enabled: false` — nothing inbound is processed, no long connection held |
+| 长连接 | `mode: ws` — the plugin dials Feishu (`WSClient`); **no public URL, no tunnel** (recommended) |
+| 公网 URL 回调 | `mode: webhook` — Feishu POSTs to `/plugins/feishu-notify/callback`; needs a public URL plus Encrypt Key / Verification Token |
+
+**③ Whitelist (`allowedChatIds`)** — same picker; 「与推送目标一致」 copies the notification targets. Empty whitelist = every command rejected. The whitelist gates inbound only, never outbound.
+
+### Content detail
+
+| Field | Default | Meaning |
+|---|---|---|
+| `maxChars` | `0` | `0` = send the whole answer (hard cap 20 000 chars); or trim to 4000 / 1500 / 600 / 200 |
+| `includeDetails` | `true` | Off = keep project, task, result and answer only; drop duration, tool count, clock time and the `session · cwd` footer |
+| `format` | `card` | `card` (rich) or `text` |
+
 ### Keep secrets in `.env`
 
 Webhooks, signing keys and SMTP passwords do not belong in the profile's `cordis.patch.yml`. Put them in `.env`:
@@ -117,7 +154,7 @@ node scripts/migrate-to-env.mjs --write    # writes .env and blanks webhook/secr
 
 | Channel | Fields | Notes |
 |---|---|---|
-| `feishu` | `webhooks[]`, `secret` | Feishu group bot; `secret` enables signing |
+| `feishu` | `webhooks[]`, `secret`, `appId`, `appSecret`, `useAppBot`, `receiveChatIds[]` | Group bot webhook; with `appId`/`appSecret` and `useAppBot` the **application bot** sends to `receiveChatIds` (group or DM), the same identity that receives `@` mentions |
 | `wecom` | `webhooks[]` | WeCom group bot (markdown) |
 | `dingtalk` | `webhooks[]`, `secret` | DingTalk custom bot, signed automatically |
 | `slack` | `webhooks[]` | Slack Incoming Webhook (blocks + coloured attachment) |
@@ -148,7 +185,8 @@ channels:
 | `notifySubagents` | `false` | Also notify child-agent turns. |
 | `minDurationMs` | `0` | Skip turns shorter than this. |
 | `format` | `card` | `card` (rich) or `text`; each channel maps it to its own format. |
-| `maxChars` | `400` | Final-answer excerpt length. |
+| `includeDetails` | `true` | Include duration / tool count / clock time / `session · cwd`; off keeps only project, task, result and answer. |
+| `maxChars` | `0` | Final-answer trim length; `0` = whole answer (hard cap 20 000 chars). |
 | `titlePrefix` | `DSH` | Title fallback when no project name. |
 
 ## How it works
@@ -223,7 +261,8 @@ means the fallback writer is in use — still functional, but worth a look after
 
 ### Privacy and security
 
-- Messages contain the **first `maxChars` characters of the final answer**, the absolute workspace path and the session id. Lower `maxChars` or switch to `format: text` if that is too much.
+- Messages contain the **final answer** (`maxChars: 0` means all of it), the absolute workspace path and the session id. Lower `maxChars`, turn `includeDetails` off, or switch to `format: text` if that is too much.
+- The chat catalogue `~/.dsh/dsh-feishu-notify.chats.json` stores chat ids, names and kinds — **never message content**.
 - `webhook` / `secret` / `pass` / `botToken` are stored **in plaintext** in the profile's `cordis.patch.yml`. The settings page only ever shows “已设置” and never echoes them. Do not sync the profile directory anywhere public.
 - The settings page is protected only by loopback + a per-instance token; **do not expose the DSH port to untrusted networks**.
 

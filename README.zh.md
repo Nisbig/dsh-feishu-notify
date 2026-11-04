@@ -20,6 +20,9 @@ session session-xxxx · D:\projects\日常
 
 - **八个渠道，各自独立开关**：飞书、企业微信、钉钉（自动加签）、Slack、Discord、Telegram、邮件（内置 SMTP）、通用 Webhook。开一个不影响另一个，只开开关没填地址只会被跳过。
 - **自带配置页** `/plugins/feishu-notify`：每个渠道一张卡片，填地址、一键发测试消息、看发送日志。保存走 DSH 的 `configEditor`，写进 profile patch 并由 HMR 即时生效，**不用重启**。
+- **群聊 / 单聊都是点选的**：飞书卡片里不再需要手抄 `chat_id`。「飞书会话」卡片把会话列成可删的标签，下拉里分「单聊」「群聊」两组；机器人还没聊过的会话会去查一次详情自动认出类型，查不到就手动粘 id。还能只给某一个会话发测试。
+- **接收方式三选**：只发通知 / 长连接（无需公网）/ 公网 URL 回调。选哪个、为什么、回调地址是哪一个，页面上直接写清楚。
+- **内容可繁可简**：「完整展开」还是「省略到 N 字」，以及要不要带耗时、工具次数、目录，都是页面上的开关，改完即时生效。
 - **不止“成功”一种结果**：`completed` / `error` / `blocked` / `aborted` / `max-tokens` / `interrupted` / `forked`，各有图标、文案与卡片配色。
 - **需要你处理时也会提醒**：工具调用等授权（`🔐 等待你确认`）、Agent 用 `ask_user_question` 提问（`❓ 等待你回答`，卡片里直接带问题正文）、目标受阻（`⛔ 目标受阻`，需手动开启）。这三类不受「最短耗时」限制，也不因子 agent 过滤而漏掉。
 - **卡片或纯文本**：项目、任务、耗时、工具调用次数、最终回答摘要、session id。
@@ -71,6 +74,42 @@ http://127.0.0.1:<dsh 端口>/plugins/feishu-notify
 
 没有挂载 `config-editor` 的 profile（例如 headless）里，这个页面退化成只读状态面板。
 
+### 飞书会话与接收方式
+
+「飞书会话」卡片管两件事：**消息发到哪**、**回复从哪来**。
+
+**① 通知发到哪个会话（`receiveChatIds`）** —— 点选，不用记 id：
+
+| 列表里的来源 | 怎么来的 |
+|---|---|
+| 单聊 | 机器人收到的私聊消息里记下来的（飞书**没有**「列出机器人全部私聊」的接口），或查 `im/v1/chats/:chat_id` 得到的类型 |
+| 群聊 | `GET /open-apis/im/v1/chats` 返回的「机器人所在的群」 |
+| 已配置 | 已经写在 `receiveChatIds` / `allowedChatIds` 里、但还没聊过的会话（查不到详情时的兜底显示） |
+
+聊天目录存在 `~/.dsh/dsh-feishu-notify.chats.json`（只有 chat_id、名字和类型，没有消息内容）。
+想让某个私聊能被识别，先在飞书里给它发一句话即可；也可以把 `chat_id` 直接粘进输入框回车添加。
+选中的会话后面有「给选中的发测试」，会真的发一条卡片过去——不用先保存配置。
+
+> 机器人被移出群后再往那个群发，飞书会返回 `230002 Bot/User can NOT be out of the chat`，日志里能看到具体是哪个 chat_id。
+
+**② 接收方式（飞书 → DSH）**
+
+| 选项 | 含义 |
+|---|---|
+| 只发通知 | `inbound.enabled: false`。机器人不处理任何收到的消息，也不占用长连接 |
+| 长连接 | `mode: ws`。插件主动连飞书（`WSClient`），**不需要公网地址、不用开隧道**，推荐 |
+| 公网 URL 回调 | `mode: webhook`。飞书把事件 POST 到 `/plugins/feishu-notify/callback`，需要公网地址 + Encrypt Key / Verification Token |
+
+**③ 白名单（`allowedChatIds`）** —— 用同一套点选。「与推送目标一致」一键同步。留空 = 拒绝所有指令；白名单只影响「接收」，不影响「推送」。
+
+### 内容详略
+
+| 字段 | 默认值 | 说明 |
+|---|---|---|
+| `maxChars` | `0` | `0` = 完整展开（不截断，上限 20000）；也可以选省略到 4000 / 1500 / 600 / 200 字 |
+| `includeDetails` | `true` | 关掉 = 精简正文：只留项目、任务、结果、最终回答，省掉耗时、工具次数、时间与 `session · 目录` 页脚 |
+| `format` | `card` | `card` 富文本 / `text` 纯文本 |
+
 ### 用 `.env` 放密钥（推荐）
 
 webhook、签名密钥、SMTP 密码这些不要留在 profile 的 `cordis.patch.yml` 里。放进 `.env`：
@@ -115,7 +154,7 @@ node scripts/migrate-to-env.mjs --write    # 写 .env 并清空 YAML 里的 webh
 
 | 渠道 | 字段 | 说明 |
 |---|---|---|
-| `feishu` | `webhooks[]`、`secret` | 飞书群自定义机器人；`secret` 用于签名校验 |
+| `feishu` | `webhooks[]`、`secret`、`appId`、`appSecret`、`useAppBot`、`receiveChatIds[]` | 群自定义机器人发消息；填了 `appId`/`appSecret` 并开 `useAppBot` 就改用**应用机器人**发到 `receiveChatIds`（群或单聊），与接收 @ 消息同一身份 |
 | `wecom` | `webhooks[]` | 企业微信群机器人（markdown） |
 | `dingtalk` | `webhooks[]`、`secret` | 钉钉自定义机器人（自动加签） |
 | `slack` | `webhooks[]` | Slack Incoming Webhook（blocks + 彩色附件） |
@@ -145,7 +184,8 @@ channels:
 | `notifySubagents` | `false` | 是否也通知子 agent |
 | `minDurationMs` | `0` | 短于该毫秒数的轮次不通知 |
 | `format` | `card` | `card` 富文本 / `text` 纯文本（各渠道按自己的能力映射） |
-| `maxChars` | `400` | 卡片里最终回答的截断长度 |
+| `includeDetails` | `true` | 正文是否带耗时 / 工具次数 / 时间 / `session · 目录`；关掉 = 只留项目、任务、结果、回答 |
+| `maxChars` | `0` | 最终回答的截断长度；`0` = 完整展开（硬上限 20000 字） |
 | `titlePrefix` | `DSH` | 没有项目名时的标题前缀 |
 | `timeoutMs` | `8000` | 单次请求超时 |
 | `uiPrefix` | `/plugins/feishu-notify` | 配置页路由前缀 |
@@ -222,7 +262,8 @@ compat: {"plugin":"0.1.1","node":"v24.21.0","listens":"session/event → turn/en
 
 ### 隐私与安全
 
-- 消息体包含**最终回答的前 `maxChars` 字**、工作区绝对路径、session id。介意就调小 `maxChars`，或把 `format` 改成 `text`（仍含任务描述与耗时）。
+- 消息体包含**最终回答的前 `maxChars` 字**（默认 `0` = 全文）、工作区绝对路径、session id。介意就调小 `maxChars`、关掉 `includeDetails`，或把 `format` 改成 `text`（仍含任务描述与耗时）。
+- 会话目录 `~/.dsh/dsh-feishu-notify.chats.json` 只存 chat_id、会话名与会话类型，**不存消息内容**。
 - `webhook` / `secret` / `pass` / `botToken` 以**明文**写在 profile 的 `cordis.patch.yml` 里；配置页只会显示「已设置」，不会回显。别把 profile 目录同步到公开位置。
 - 配置页的防护只有「回环地址 + 页面令牌」，**不要把 DSH 端口暴露到不可信网络**。
 

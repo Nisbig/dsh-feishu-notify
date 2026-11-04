@@ -12,6 +12,9 @@
             enabled: false
             webhooks: []
             secret: ''
+            # 用应用机器人发消息（与接收 @消息同一身份）；目标会话支持群聊与单聊
+            useAppBot: false
+            receiveChatIds: []
           wecom:
             enabled: false
             webhooks: []
@@ -49,6 +52,10 @@
         notifyGoalBlocked: false
         # card = 富文本（卡片/Markdown/embed），text = 纯文本
         format: card
+        # 正文详略：true = 带耗时/工具次数/目录；false = 只留项目、任务、结果、回答
+        includeDetails: true
+        # 最终回答长度：0 = 完整展开（不截断）
+        maxChars: 0
         # 标题前缀。飞书/钉钉/企业微信开了「自定义关键词」白名单时，
         # 把它改成那个关键词最省事——它总会出现在消息标题里。
         titlePrefix: DSH
