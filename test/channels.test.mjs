@@ -45,6 +45,49 @@ function fakeFetch(response, calls = []) {
   }
 }
 
+test('飞书：应用机器人模式（统一身份）', async () => {
+  const calls = []
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init })
+    if (String(url).includes('tenant_access_token')) {
+      return { ok: true, status: 200, json: async () => ({ code: 0, tenant_access_token: 't-123', expire: 7200 }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ code: 0, data: { message_id: 'om_x' } }) }
+  }
+
+  // 配置判定：应用模式要求 appId/appSecret/receiveChatIds
+  assert.equal(feishu.configured({ useAppBot: true, appId: 'cli_x', appSecret: 's', receiveChatIds: ['oc_1'] }), true)
+  assert.equal(feishu.configured({ useAppBot: true, appId: 'cli_x', appSecret: 's', receiveChatIds: [] }), false)
+  assert.equal(feishu.configured({ useAppBot: false, webhooks: ['https://open.feishu.cn/x'] }), true)
+
+  const results = await feishu.deliver(
+    { useAppBot: true, appId: 'cli_x', appSecret: 's', receiveChatIds: ['oc_1', 'oc_2'] },
+    turnSummary(),
+    { style: 'card', timeoutMs: 3000, fetchImpl },
+  )
+  assert.equal(results.length, 2)
+  assert.ok(results.every((item) => item.ok))
+  assert.equal(calls.length, 3, '一次 token + 两次发消息')
+  assert.match(calls[0].url, /tenant_access_token/)
+  assert.match(calls[1].url, /im\/v1\/messages\?receive_id_type=chat_id/)
+  assert.equal(calls[1].init.headers.Authorization, 'Bearer t-123')
+  const body = JSON.parse(calls[1].init.body)
+  assert.equal(body.receive_id, 'oc_1')
+  assert.equal(body.msg_type, 'interactive')
+})
+
+test('飞书：应用机器人发消息失败被记录', async () => {
+  const fetchImpl = async (url) => {
+    if (String(url).includes('tenant_access_token')) {
+      return { ok: true, status: 200, json: async () => ({ code: 0, tenant_access_token: 't', expire: 7200 }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ code: 99991663, msg: 'no permission' }) }
+  }
+  const results = await feishu.deliver({ useAppBot: true, appId: 'cli_x', appSecret: 's', receiveChatIds: ['oc_1'] }, turnSummary(), { style: 'text', timeoutMs: 2000, fetchImpl })
+  assert.equal(results[0].ok, false)
+  assert.match(results[0].error, /99991663/)
+})
+
 test('飞书：卡片与文本', () => {
   const card = feishu.payload(turnSummary(), 'card')
   assert.equal(card.msg_type, 'interactive')
