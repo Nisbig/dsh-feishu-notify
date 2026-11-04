@@ -126,6 +126,29 @@ test('错误响应始终是 JSON（飞书不接受纯文本）', async () => {
   assert.match(badJson.json().error, /json/)
 })
 
+test('dryRun=false 时把消息注入目标会话', async () => {
+  const injected = []
+  const agent = { id: 'session-x', followup: (message) => injected.push(message) }
+  const webServer = fakeWebServer()
+  const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
+  const mounted = fakeCtx({ roots: [agent], webServer, entry })
+  apply(mounted.ctx, {
+    uiPrefix: PREFIX,
+    channels: { feishu: { enabled: true, webhooks: [], verifyToken: '' } },
+    inbound: { enabled: true, dryRun: false, allowedChatIds: ['oc_ok'] },
+  })
+  const route = webServer.routes.find((item) => item.path === CALLBACK)
+  const res = await post(route, { body: JSON.stringify(messageBody({ text: '#dsh 列出当前目录' })) })
+  assert.equal(res.state.status, 200)
+  assert.deepEqual(res.json(), { ok: true, accepted: true })
+  assert.equal(injected.length, 1, '应当调用一次 agent.followup')
+  const message = injected[0]
+  assert.equal(message.role, 'user')
+  assert.deepEqual(message.source, { kind: 'user' })
+  assert.deepEqual(message.content, [{ type: 'text', text: '列出当前目录' }])
+  assert.match(message.id, /^[0-9a-f-]{36}$/)
+})
+
 test('签名正确时接受加密事件', async () => {
   const encryptKey = 'ek'
   const { route } = mount({
