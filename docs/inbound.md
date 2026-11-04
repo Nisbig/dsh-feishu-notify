@@ -45,17 +45,26 @@ DSH 只监听回环地址，所以必须有隧道。**不要直接把 DSH 端口
 # 1) 本机网关：只转发 /plugins/feishu-notify/callback，其余 404
 node scripts/public-gateway.mjs --port 8787 --target <DSH 端口>
 
-# 2) 隧道（三选一）
-#  A. cloudflared（推荐，需要能访问 github.com 下载 exe）
+# 2) 隧道（四选一，按“地址是否稳定”排序）
+#  A. localtunnel：零二进制、可固定子域名（推荐先用这个；子域被占用时会换成随机）
+pnpm --dir tools/lt add localtunnel
+node tools/lt/node_modules/localtunnel/bin/lt.js --port 8787 --subdomain <固定名字>
+#     → https://<固定名字>.loca.lt
+
+#  B. cloudflared：最稳，但需要能访问 github.com 下载 exe；quick tunnel 每次重启换域名
 node scripts/install-cloudflared.mjs
 tools/cloudflared.exe tunnel --url http://127.0.0.1:8787
 
-#  B. serveo（零安装，用系统自带 ssh；免费版域名随机、断开即失效）
+#  C. serveo：零安装，但**免费版转发约 10 分钟就过期**，不适合直连事件订阅
 ssh -o StrictHostKeyChecking=no -R 80:127.0.0.1:8787 serveo.net
+node scripts/tunnel-watch.mjs --port 8787     # 自动重连版（地址会变）
 
-#  C. ngrok（需要账号 authtoken）
+#  D. ngrok：需要账号 authtoken，免费版每次重启换域名
 ngrok http 8787
 ```
+
+> 实测结论（2026-11）：这台机器 `github.com` 不可达（cloudflared 下不下来），serveo 免费版
+> 转发约 10 分钟过期，因此选了 **localtunnel + 固定子域名**。
 
 隧道会打印一个 `https://xxxx` 地址，把它拼上路径填进飞书事件订阅：
 
