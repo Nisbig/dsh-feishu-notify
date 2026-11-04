@@ -1,0 +1,142 @@
+/**
+ * 测试工具：假 ctx、假 req/res、本地 mock webhook。
+ * @module test/helpers
+ */
+import http from 'node:http'
+
+/**
+ * 建一个假 cordis ctx。
+ * @param options - roots（根级 agent 列表）、webServer、configEditor、entry。
+ */
+export function fakeCtx({ roots = [], webServer, configEditor, entry, extraServices = {} } = {}) {
+  const handlers = new Map()
+  const registered = []
+  const agents = {
+    get: (id) => roots.find((agent) => agent.id === id),
+    roots: () => roots.slice(),
+  }
+  const services = {
+    agents,
+    ...(webServer === undefined ? {} : { webServer }),
+    ...(configEditor === undefined ? {} : { configEditor }),
+    ...extraServices,
+  }
+  const ctx = {
+    handlers,
+    registered,
+    fiber: entry === undefined ? undefined : { entry, state: 2 },
+    on(event, handler) {
+      const list = handlers.get(event) ?? []
+      list.push(handler)
+      handlers.set(event, list)
+      return () => {}
+    },
+    effect(callback) {
+      const dispose = callback()
+      return () => dispose?.()
+    },
+    get: (service) => services[service],
+    logger: { info: () => {}, warn: () => {} },
+  }
+  return {
+    ctx,
+    emit(session, event) {
+      for (const handler of handlers.get('session/event') ?? []) handler(session, event)
+    },
+  }
+}
+
+/** 造一个假的 webServer，把注册的 route 暴露出来。 */
+export function fakeWebServer() {
+  const routes = []
+  return {
+    routes,
+    register(route) {
+      routes.push(route)
+      return () => {
+        const index = routes.indexOf(route)
+        if (index >= 0) routes.splice(index, 1)
+      }
+    },
+  }
+}
+
+/** 造一个假请求，供 handler 直接调用。 */
+export function fakeRequest({ method = 'GET', url = '/', headers = {}, body, remoteAddress = '127.0.0.1' } = {}) {
+  const payload = body === undefined ? [] : [Buffer.from(typeof body === 'string' ? body : JSON.stringify(body), 'utf8')]
+  return {
+    method,
+    url,
+    headers,
+    socket: { remoteAddress },
+    async *[Symbol.asyncIterator]() {
+      for (const chunk of payload) yield chunk
+    },
+  }
+}
+
+/** 造一个假响应，收集状态码、头与响应体。 */
+export function fakeResponse() {
+  const state = { status: 0, headers: {}, body: '' }
+  return {
+    state,
+    writeHead(status, headers) {
+      state.status = status
+      state.headers = headers ?? {}
+    },
+    end(chunk) {
+      if (chunk !== undefined && chunk !== null) state.body += Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk)
+    },
+    /** 解析 JSON 响应体。 */
+    json() {
+      return JSON.parse(state.body)
+    },
+  }
+}
+
+/** 起一个收集请求的 mock webhook。 */
+export async function webhookServer() {
+  const received = []
+  const server = http.createServer((req, res) => {
+    let body = ''
+    req.on('data', (chunk) => {
+      body += chunk
+    })
+    req.on('end', () => {
+      let parsed
+      try {
+        parsed = JSON.parse(body)
+      } catch {
+        parsed = { raw: body }
+      }
+      received.push(parsed)
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ code: 0, msg: 'success' }))
+    })
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const { port } = server.address()
+  return { url: `http://127.0.0.1:${port}/hook`, received, close: () => new Promise((resolve) => server.close(resolve)) }
+}
+
+/** 轮询等待条件成立。 */
+export async function waitFor(predicate, label, timeoutMs = 3000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error(`timeout waiting for ${label}`)
+}
+
+/** 走完一轮完整事件序列。 */
+export function playTurn(emit, session, { prompt = '把周报整理成 docx', answer = '已生成周报并保存到 output.docx', tools = 3, startAt = 1000, endAt = 43000, cwd = 'D:\\projects\\日常', reason = { kind: 'completed' } } = {}) {
+  emit(session, { type: 'working-directory/change', time: startAt, data: { cwd } })
+  emit(session, { type: 'turn/start', time: startAt, data: { turn: 1 } })
+  emit(session, { type: 'user/message', time: startAt + 5, data: { content: [{ type: 'text', text: prompt }], source: { kind: 'user' } } })
+  for (let index = 0; index < tools; index += 1) {
+    emit(session, { type: 'tool/call', time: startAt + 100 * (index + 1), data: { turn: 1, step: index + 1, callId: `c${index}`, name: 'pwsh', arguments: '{}' } })
+  }
+  emit(session, { type: 'assistant/message', time: endAt - 50, data: { turn: 1, step: 3, message: { content: [{ type: 'text', text: answer }] } } })
+  emit(session, { type: 'turn/end', time: endAt, data: { turn: 1, reason } })
+}

@@ -1,0 +1,14 @@
+# 最小可用覆盖层示例：不改动 profile，只用 --patch 临时挂载。
+#
+#   dsh --profile <profile> --patch ./examples/minimal.patch.yml "say hi"
+#
+# 换成你自己的机器人地址再运行；name 可以用绝对路径，也可以用包名。
+- insert:
+    - id: feishu-notify
+      name: dsh-feishu-notify
+      config:
+        webhook:
+          - https://open.feishu.cn/open-apis/bot/v2/hook/REPLACE_ME
+        events: [completed]
+        format: text
+        minDurationMs: 5000
