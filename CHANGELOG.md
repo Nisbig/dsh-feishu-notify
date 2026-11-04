@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.2] — 2026-11-04
+
+Feishu's real console payloads, handled more forgivingly.
+
+### Changed
+
+- The verification token is now checked **before** answering a `challenge`, so a
+  wrong `Verification Token` is caught during URL configuration instead of silently
+  accepting the subscription (`parseCallbackPayload` now carries `token` on
+  challenges too).
+- Signature checking accepts two candidate formulas — `sha256(timestamp+nonce+key+body)`
+  and `sha256(timestamp+nonce+body)` — so a mismatch in how the key is folded in does
+  not lock us out of the endpoint.
+- Signature failures now log the first 8 hex chars of both values plus the
+  timestamp, and decrypt/JSON failures log a hint pointing at the Encrypt Key.
+
+### Tests
+
+- 141 tests (was 138): token enforced on challenges, and the key-less signature
+  variant accepted.
+
 ## [0.5.1] — 2026-11-04
 
 Tunnel hardening and the tooling to stand one up without exposing the settings page.

@@ -49,10 +49,25 @@ test('解密：缺 key / 缺字段 / 密文太短都报错', () => {
 })
 
 test('parseCallbackPayload：challenge（明文与加密）', () => {
-  assert.deepEqual(parseCallbackPayload({ challenge: 'x' }, ''), { kind: 'challenge', challenge: 'x' })
+  const plain = parseCallbackPayload({ challenge: 'x', token: 'tok' }, '')
+  assert.equal(plain.kind, 'challenge')
+  assert.equal(plain.challenge, 'x')
+  assert.equal(plain.token, 'tok')
   const key = 'k'
   const encrypted = { encrypt: feishuEncrypt({ challenge: 'y', token: 't' }, key) }
-  assert.equal(parseCallbackPayload(encrypted, key).challenge, 'y')
+  const decrypted = parseCallbackPayload(encrypted, key)
+  assert.equal(decrypted.challenge, 'y')
+  assert.equal(decrypted.token, 't')
+})
+
+test('签名候选：带 key 与不带 key 两种都能命中', async () => {
+  const { signatureCandidates, signatureValid } = await import('../lib/inbound.js')
+  const args = { timestamp: '1700000000', nonce: 'n', encryptKey: 'ek', body: '{"a":1}' }
+  const candidates = signatureCandidates(args)
+  assert.equal(candidates.length, 2)
+  assert.equal(signatureValid(candidates[0], candidates), true)
+  assert.equal(signatureValid(candidates[1], candidates), true)
+  assert.equal(signatureValid('nope', candidates), false)
 })
 
 test('parseCallbackPayload：v2 事件与缺类型', () => {

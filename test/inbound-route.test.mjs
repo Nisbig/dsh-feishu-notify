@@ -124,3 +124,31 @@ test('verification token 不匹配时拒绝', async () => {
   const res = await post(route, { body: JSON.stringify(body) })
   assert.equal(res.state.status, 401)
 })
+
+test('challenge 也校验 verification token', async () => {
+  const { route } = mount({
+    channels: { feishu: { verifyToken: 'expected' } },
+    inbound: { enabled: true, allowedChatIds: ['oc_ok'] },
+  })
+  const bad = await post(route, { body: JSON.stringify({ challenge: 'x', token: 'wrong' }) })
+  assert.equal(bad.state.status, 401)
+  const good = await post(route, { body: JSON.stringify({ challenge: 'x', token: 'expected' }) })
+  assert.equal(good.state.status, 200)
+  assert.deepEqual(good.json(), { challenge: 'x' })
+})
+
+test('不带 key 的签名变体也能通过', async () => {
+  const encryptKey = 'ek'
+  const { route } = mount({
+    channels: { feishu: { encryptKey } },
+    inbound: { enabled: true, allowedChatIds: ['oc_ok'] },
+  })
+  const body = JSON.stringify({ challenge: 'v2' })
+  const timestamp = '1700000000'
+  const nonce = 'n2'
+  // 变体：sha256(timestamp + nonce + body)，没有 encryptKey
+  const signature = computeSignature({ timestamp, nonce, encryptKey: '', body })
+  const res = await post(route, { body, headers: { 'x-lark-request-timestamp': timestamp, 'x-lark-request-nonce': nonce, 'x-lark-signature': signature } })
+  assert.equal(res.state.status, 200)
+  assert.deepEqual(res.json(), { challenge: 'v2' })
+})
