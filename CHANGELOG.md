@@ -4,6 +4,31 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.1] — 2026-11-05
+
+修掉一个让「直接批准」完全不生效的 bug，并加了不用等真实审批的自检接口。
+
+### Fixed
+
+- **审批卡片从不出现。** `approval/request` 瀑布的监听器参数形状不是固定的：cordis 的
+  `waterfall()` 会把可选 `this` 一起传下来，于是监听器实际收到的是
+  `(scopedThis, request, next)`，而 0.11.0 按 `(request, next)` 取值——`next` 拿到的是
+  request 对象，一调用就抛错被宿主吞掉，最终由 GUI 接管。症状：飞书只收到旧的
+  「提醒」卡片，没有按钮。
+  现在按类型识别参数（`agent` + `id`/`toolName`/`callId` 才是 request，函数才是 `next`），
+  整段识别过程也包在 try 里，任何异常都回落 `next()`；并新增一行
+  `审批：收到 approval/request（参数 …，request=ok）` 便于排查。
+
+### Added
+
+- **`POST /api/approval-test`** + 配置页「发一张测试审批卡」按钮：不依赖 DSH 是否真的在问审批，
+  直接发一张真卡片、等你点、把结论（`allowed-once` / `rejected` / `timeout`）回显。
+  自检时即使审批策略是 `never` 也能验证「卡片 → 点击 → 结论」整条链路。
+
+### Tests
+
+- 199 tests (was 196)：带 `this` 的参数形状、参数识别抛错时的回落、自检接口的完整往返。
+
 ## [0.11.0] — 2026-11-05
 
 在飞书里**直接批准**，不用切回电脑。

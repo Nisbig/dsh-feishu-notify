@@ -231,4 +231,5 @@
 | POST | `/plugins/feishu-notify/api/save` | 保存配置（需 `x-feishu-notify-token`） |
 | POST | `/plugins/feishu-notify/api/test` | 给已启用渠道发测试消息 |
 | POST | `/plugins/feishu-notify/api/chat-test` | 只给某一个会话发测试（`{ chatId }`） |
+| POST | `/plugins/feishu-notify/api/approval-test` | 发一张真实审批卡片并等你点击，返回 `allowed-once` / `rejected` / `timeout`（自检） |
 | POST | `/plugins/feishu-notify/callback` | 飞书事件回调（仅 `inbound.enabled` 时启用） |

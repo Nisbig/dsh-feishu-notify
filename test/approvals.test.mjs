@@ -197,3 +197,72 @@ test('审批：普通文本不会被当成审批回复消费', async () => {
     feishu.restore()
   }
 })
+
+test('自检接口：发真卡片、等你点、把结论回显', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { page, callback } = mount({ appId: 'cli_appr_selftest' })
+
+    // 取页面令牌
+    const pageRes = fakeResponse()
+    await page.handler(fakeRequest({ url: PREFIX }), pageRes)
+    const token = pageRes.state.body.match(/name="feishu-notify-token" content="([^"]+)"/)[1]
+
+    // 发起自检：这个请求会一直挂到用户点击为止
+    const res = fakeResponse()
+    const pendingResponse = Promise.resolve(
+      page.handler(fakeRequest({ method: 'POST', url: `${PREFIX}/api/approval-test`, headers: { 'x-feishu-notify-token': token }, body: {} }), res),
+    )
+
+    await waitFor(() => feishu.sent.length === 1, '自检卡片')
+    const card = JSON.parse(feishu.sent[0].body.content)
+    const action = card.elements.find((item) => item.tag === 'action')
+    const id = action.actions[0].value.id
+    assert.match(id, /^test-/)
+
+    // 点「允许一次」
+    const clickRes = await postCallback(callback, cardEvent({ kind: 'approval', id, outcome: 'allowed-once' }))
+    assert.equal(clickRes.json().toast.type, 'success')
+
+    await pendingResponse
+    assert.equal(res.state.status, 200)
+    assert.equal(res.json().outcome, 'allowed-once')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('审批：兼容瀑布把 this 一起传下来（(scopedThis, request, next)）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, approvalHandler } = mount({ appId: 'cli_appr_scope' })
+    // 真实宿主里 `this` 也可能带 agent，参数识别必须挑中真正的 request
+    const scopedThis = { agent: { session: { id: 'root' } } }
+    const request = { id: 'ap-scope', toolName: 'pwsh', reason: '带 this 的形状', agent: { session: { id: 'root' } } }
+    const outcomePromise = approvalHandler(scopedThis, request, () => Promise.resolve('unavailable'))
+
+    await waitFor(() => feishu.sent.length === 1, '审批卡片')
+    const card = JSON.parse(feishu.sent[0].body.content)
+    const action = card.elements.find((item) => item.tag === 'action')
+    assert.equal(action.actions[0].value.id, 'ap-scope', '应当用真正的 request，而不是 this')
+
+    await postCallback(callback, textEvent('允许'))
+    assert.equal(await outcomePromise, 'allowed-once')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('审批：处理过程抛错时交还 GUI，不把异常抛给宿主', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { approvalHandler } = mount({ appId: 'cli_appr_throw' })
+    const broken = { id: 'ap-throw', toolName: 'pwsh', get agent() { throw new Error('boom') } }
+    let nextCalled = false
+    const outcome = await approvalHandler(broken, () => { nextCalled = true; return Promise.resolve('unavailable') })
+    assert.equal(nextCalled, true)
+    assert.equal(outcome, 'unavailable')
+  } finally {
+    feishu.restore()
+  }
+})
