@@ -68,6 +68,7 @@ const INTERACTIVE_NOTES = {
   timeoutMs: '等多久；超时自动交回 GUI，不会卡住 agent（5 秒 ~ 10 分钟）',
   allowFromUsers: '允许点按钮 / 回复的人 `open_id`；空 = 回退到 `inbound.allowedUserIds`',
   cardTransport: '卡片回调来源：`ws` 长连接（默认，无需公网）/ `webhook` 复用回调地址',
+  dualQuestions: '提问是否双通道：电脑弹窗照常出现，飞书卡片也发，谁先答谁生效（审批没有对应接口，只能单通道）',
 }
 
 /** 配置页显示范围的中文说明。 */

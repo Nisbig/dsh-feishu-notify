@@ -1,5 +1,5 @@
 /**
- * 问答接线：宿主瀑布 → 发卡片 → 文字/按钮 → 返回 `{ answers }`；以及回落路径。
+ * 问答接线：宿主瀑布 → 发卡片 → 文字/按钮 → 返回 `{ answers }`；以及回落与双通道。
  */
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -27,15 +27,15 @@ function mockFeishu() {
   return { sent, restore: () => { globalThis.fetch = original } }
 }
 
-/** 挂载插件，取出问答瀑布与回调路由。 */
-function mount(appId) {
+/** 挂载插件。`dualQuestions` 默认关：多数用例验证「飞书单通道接管」。 */
+function mount(appId, { dualQuestions = false, extraServices = {} } = {}) {
   const webServer = fakeWebServer()
   const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
-  const mounted = fakeCtx({ roots: [{ id: 'root' }], webServer, entry })
+  const mounted = fakeCtx({ roots: [{ id: 'root' }], webServer, entry, extraServices })
   apply(mounted.ctx, {
     channels: { feishu: { enabled: true, useAppBot: true, appId, appSecret: 'sec', receiveChatIds: ['oc_dm'] } },
     inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
-    interactive: { enabled: true, timeoutMs: 60_000, cardTransport: 'webhook', allowFromUsers: ['ou_me'] },
+    interactive: { enabled: true, timeoutMs: 60_000, cardTransport: 'webhook', allowFromUsers: ['ou_me'], dualQuestions },
   })
   const questionHandler = (mounted.ctx.handlers.get('user-questions/request') ?? [])[0]
   assert.ok(questionHandler, '没有接管 user-questions/request')
@@ -200,6 +200,62 @@ test('问答自检接口：发卡片、回编号、把结论回显', async () =>
     await pendingResponse
     assert.equal(res.state.status, 200)
     assert.equal(res.json().outcome, '选项 B')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('双通道：电脑先答 → 返回电脑答案，并给飞书补一条「已在电脑上回答」', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { questionHandler } = mount('cli_q_dual_gui', { dualQuestions: true })
+    const answer = await questionHandler(
+      questionRequest({ id: 'qd1' }),
+      () => Promise.resolve({ answers: [{ id: 'qd1', selected: ['prod'] }] }),
+    )
+    assert.deepEqual(answer, { answers: [{ id: 'qd1', selected: ['prod'] }] })
+    // 电脑先答时：卡片已经发出，另外补一条纯文本提示，告诉用户飞书这张作废
+    assert.equal(feishu.sent.length, 2, '应当是一条卡片 + 一条提示')
+    assert.equal(feishu.sent[0].body.msg_type, 'interactive')
+    assert.equal(feishu.sent[1].body.msg_type, 'text')
+    assert.match(String(feishu.sent[1].body.content), /电脑上回答/)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('双通道：飞书先答 → 返回飞书答案，并把答案同步回宿主', async () => {
+  const feishu = mockFeishu()
+  const answered = []
+  try {
+    const { callback, questionHandler } = mount('cli_q_dual_feishu', {
+      dualQuestions: true,
+      extraServices: {
+        userQuestions: {
+          answer: async (agent, callId, value) => {
+            answered.push({ agentSession: agent?.session?.id, callId, value })
+            return true
+          },
+        },
+      },
+    })
+    // 电脑那侧永远不答（模拟「人在外面」）
+    const pending = questionHandler(
+      { agent: { session: { id: 'root' } }, wait: { callId: 'call-9' }, questions: questionRequest({ id: 'qd2' }).questions },
+      () => new Promise(() => {}),
+    )
+
+    await waitFor(() => feishu.sent.length === 1, '问答卡片')
+    const card = JSON.parse(feishu.sent[0].body.content)
+    const action = card.elements.find((item) => item.tag === 'action')
+    const id = action.actions[0].value.id
+    await postCallback(callback, cardEvent({ kind: 'question', id, selected: ['canary'] }))
+
+    const answer = await pending
+    assert.deepEqual(answer, { answers: [{ id: 'qd2', selected: ['canary'] }] })
+    assert.equal(answered.length, 1, '应当把答案同步回宿主')
+    assert.equal(answered[0].callId, 'call-9')
+    assert.deepEqual(answered[0].value.answers[0].selected, ['canary'])
   } finally {
     feishu.restore()
   }

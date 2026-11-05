@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.0] — 2026-11-05
+
+三件事：会话显示名字、超时补一条提示、提问改双通道。
+
+### Added
+
+- **会话显示名字**：单聊在飞书接口里没有名字，改为读 `im/v1/chats/:chat_id/members`
+  拿成员名（机器人自己不在列表里），页面上直接显示「钟意」而不是 `oc_9232…`；
+  拿不到名字才退回显示 id，完整 id 收进鼠标悬停提示。
+- **超时补一条提示**：审批/问题过期交还 GUI 时，额外发一条纯文本
+  「⏳ 这条已经过期，请到电脑上的 DSH 界面处理」，避免卡片看起来还能点。
+- **提问双通道（`interactive.dualQuestions`，默认开）**：电脑上的弹窗照常出现，
+  飞书卡片同时发，**谁先答谁生效**：
+  - 电脑先答 → 返回电脑答案，飞书那边补一条「💻 已经在电脑上回答了，这张卡片作废」；
+  - 飞书先答 → 返回飞书答案，并调 `ctx.userQuestions.answer(agent, callId, …)` 把答案
+    同步回宿主，电脑弹窗随之关闭。
+
+### Known limitation
+
+- **审批只能单通道**：宿主没有「按 id 落定审批」的接口（只有 `approval/request` 瀑布），
+  所以插件接管后 GUI 不会再弹同一个审批。想要「电脑优先」，把 `interactive.enabled` 关掉，
+  飞书只发提醒。
+
+### Tests
+
+- 220 tests (was 218)：双通道两种先后顺序、超时提示、会话名回退。
+
 ## [0.12.1] — 2026-11-05
 
 配置页可以**只显示飞书**，其余渠道先藏起来（功能都在，只是不摆出来）。

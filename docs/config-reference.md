@@ -155,6 +155,7 @@
 | `timeoutMs` | `60000` | 等多久；超时自动交回 GUI，不会卡住 agent（5 秒 ~ 10 分钟） | `DSH_NOTIFY_INTERACTIVE_TIMEOUT_MS` |
 | `allowFromUsers` | `[]` | 允许点按钮 / 回复的人 `open_id`；空 = 回退到 `inbound.allowedUserIds` | `DSH_NOTIFY_INTERACTIVE_ALLOW_USERS` |
 | `cardTransport` | `ws` | 卡片回调来源：`ws` 长连接（默认，无需公网）/ `webhook` 复用回调地址 | `DSH_NOTIFY_INTERACTIVE_CARD_TRANSPORT` |
+| `dualQuestions` | `true` | 提问是否双通道：电脑弹窗照常出现，飞书卡片也发，谁先答谁生效（审批没有对应接口，只能单通道） |  |
 
 > 安全前提：**只应在本机可信任的会话里打开**，并把 `allowFromUsers`（或 `inbound.allowedUserIds`）设成你自己的 `open_id`。
 > 卡片按钮的回调走长连接，因此即使 `inbound.enabled` 为 false，只要 `interactive.enabled` 为 true 也会连一次长连接。
