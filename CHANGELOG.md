@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.2] — 2026-11-05
+
+「指令交给哪个会话」现在能列出**项目里所有历史对话**，不只是当前在跑的那个。
+
+### Fixed
+
+- 之前只调 `agents.roots()`，那只包含**正在运行**的会话，所以下拉里永远只有一条。
+  现在额外读会话索引 `<DSH_HOME>/storages/session_projcache/sessions/session-*.json`，
+  标题直接取 `record.rows.title.val`（模型的会话标题），退一步取第一句用户消息。
+- 默认按**当前项目目录**过滤（`fs.processPath()` / `cwd`）；一个都筛不出来时退回全量，
+  避免下拉空着。最多 50 条，按最近更新排序。
+- 正在运行的会话带状态（`running` 等），选项 `title` 里给出完整 id 与目录。
+
+### Tests
+
+- 224 tests (was 221)：索引解析、标题/首句回退、按项目过滤、排序、坏文件跳过、limit。
+
 ## [0.13.1] — 2026-11-05
 
 「指令交给哪个会话」的下拉不再回显 `session-xxxx`。
