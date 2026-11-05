@@ -46,7 +46,7 @@ function mount(overrides = {}) {
   assert.ok(page, '配置页路由未注册')
   assert.ok(callback, '回调路由未注册')
   const approvalHandler = (mounted.ctx.handlers.get('approval/request') ?? [])[0]
-  assert.ok(approvalHandler, '没有接管 approval/request')
+  if (overrides.expectHandler !== false) assert.ok(approvalHandler, '没有接管 approval/request')
   return { ...mounted, page, callback, approvalHandler }
 }
 
@@ -262,6 +262,33 @@ test('审批：处理过程抛错时交还 GUI，不把异常抛给宿主', asyn
     const outcome = await approvalHandler(broken, () => { nextCalled = true; return Promise.resolve('unavailable') })
     assert.equal(nextCalled, true)
     assert.equal(outcome, 'unavailable')
+  } finally {
+    feishu.restore()
+  }
+})
+test('审批：交互卡片接管后，不再补发一张纯提醒卡（避免一次审批两条消息）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { emit } = mount({ appId: 'cli_appr_nodupe' })
+    emit({ id: 'root' }, { type: 'approval/asked', time: 1500, data: { id: 'ap-no-dupe', toolName: 'pwsh', reason: '不该多一张卡' } })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    assert.equal(feishu.sent.length, 0, '交互卡片已经在等用户点了，不该再发提醒卡')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('审批：交互审批关闭时，仍然发纯提醒卡（老行为不变）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { emit } = mount({
+      appId: 'cli_appr_reminder',
+      expectHandler: false,
+      config: { interactive: { enabled: false, timeoutMs: 60_000, cardTransport: 'webhook', allowFromUsers: ['ou_me'] } },
+    })
+    emit({ id: 'root' }, { type: 'approval/asked', time: 1500, data: { id: 'ap-reminder', toolName: 'pwsh', reason: '仍然要提醒' } })
+    await waitFor(() => feishu.sent.length === 1, '提醒卡')
+    assert.match(JSON.stringify(feishu.sent[0].body), /等待你确认/)
   } finally {
     feishu.restore()
   }

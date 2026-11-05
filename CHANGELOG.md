@@ -4,6 +4,35 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.3] — 2026-11-05
+
+实测按钮链路时发现一次审批会收到**两条消息**，修掉。
+
+### Fixed
+
+- 交互审批接管后，不再额外发那张纯提醒卡（`🔐 等待你确认`）。原来 `approval/asked`
+  的提醒卡和新的按钮卡片会同时发出，用户会以为是重复推送。
+  关闭交互审批时行为不变，纯提醒照旧。
+
+### Verified on a real tenant
+
+- 卡片送达 → 点按钮 → 1~4 秒内 `[ws] 卡片动作 -> {"type":"success",…}` → agent 继续
+- 文字回复「允许」同样生效（1 秒内）
+- 超时 60 秒回落 GUI
+- 前提：飞书后台必须额外订阅 `card.action.trigger`，否则点按钮返回 `200671`
+  （已写进 `docs/quickstart.md` 第 6 步与 `docs/troubleshooting.md`）
+
+### Tests
+
+- 201 tests (was 199)：交互卡片接管后不发重复提醒卡、关闭时仍发提醒卡。
+
+## [0.11.2] — 2026-11-05
+
+### Added
+
+- 配置页页脚显示自己的**完整地址**（`location.origin + location.pathname`），点一下全选可复制。
+  DSH 每次重启端口都会变，省得每次都要去查。
+
 ## [0.11.1] — 2026-11-05
 
 修掉一个让「直接批准」完全不生效的 bug，并加了不用等真实审批的自检接口。
