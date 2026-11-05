@@ -149,6 +149,25 @@ Tapping a button turns the card into a receipt (who decided, what) and the agent
 > Put your own `open_id` there and only use it in chats you control. Callbacks use the long connection by default (no public URL);
 > if you already run a public callback, set the transport to `webhook` to reuse that endpoint.
 
+**The same switch also covers multiple-choice questions.** When `ask_user_question` supplies options, Feishu gets:
+
+```
+❓ 等待你回答 · 发版
+走哪条线？
+
+[ staging ]  [ prod ]  [ canary ]
+
+点按钮直接回答；也可以回复编号（1-3）或一段自定义文字。60 秒内有效。
+```
+
+| Case | Behaviour |
+|---|---|
+| Single select, ≤ 5 options | One button per option — tap to answer |
+| `multiSelect` | Numbered list in the card; reply `1 3` (or `1,3`) to pick several |
+| More than 5 options | Numbered list; reply with the numbers |
+| Reply that is not a number | Treated as a **custom answer** (`custom`) |
+| More than one question at once | Delegated to the GUI (avoids misaligned answers) |
+
 ### Content detail
 
 | Field | Default | Meaning |

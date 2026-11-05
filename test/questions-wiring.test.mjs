@@ -1,0 +1,206 @@
+/**
+ * 问答接线：宿主瀑布 → 发卡片 → 文字/按钮 → 返回 `{ answers }`；以及回落路径。
+ */
+import { test, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { apply } from '../lib/index.js'
+import { fakeCtx, fakeWebServer, fakeRequest, fakeResponse, waitFor, closeAllServers } from './helpers.mjs'
+
+after(closeAllServers)
+
+const PREFIX = '/plugins/feishu-notify'
+const CALLBACK = `${PREFIX}/callback`
+
+/** 拦截飞书接口，记录发出的消息体。 */
+function mockFeishu() {
+  const sent = []
+  const original = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    const target = String(url)
+    if (target.includes('tenant_access_token')) return { json: async () => ({ code: 0, tenant_access_token: 'tok-q', expire: 7200 }) }
+    if (target.includes('/im/v1/messages')) {
+      sent.push({ url: target, body: JSON.parse(init.body) })
+      return { json: async () => ({ code: 0, data: { message_id: 'om_q' } }) }
+    }
+    throw new Error(`未预期的请求：${target}`)
+  }
+  return { sent, restore: () => { globalThis.fetch = original } }
+}
+
+/** 挂载插件，取出问答瀑布与回调路由。 */
+function mount(appId) {
+  const webServer = fakeWebServer()
+  const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
+  const mounted = fakeCtx({ roots: [{ id: 'root' }], webServer, entry })
+  apply(mounted.ctx, {
+    channels: { feishu: { enabled: true, useAppBot: true, appId, appSecret: 'sec', receiveChatIds: ['oc_dm'] } },
+    inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
+    interactive: { enabled: true, timeoutMs: 60_000, cardTransport: 'webhook', allowFromUsers: ['ou_me'] },
+  })
+  const questionHandler = (mounted.ctx.handlers.get('user-questions/request') ?? [])[0]
+  assert.ok(questionHandler, '没有接管 user-questions/request')
+  const page = webServer.routes.find((item) => item.path === PREFIX)
+  assert.ok(page, '配置页路由未注册')
+  return { ...mounted, page, callback: webServer.routes.find((item) => item.path === CALLBACK), questionHandler }
+}
+
+async function postCallback(route, body) {
+  const res = fakeResponse()
+  await route.handler(fakeRequest({ method: 'POST', url: CALLBACK, body }), res)
+  if (res.state.status === 0) await waitFor(() => res.state.status !== 0, 'callback')
+  return res
+}
+
+/** 造一个单问题请求（带 3 个选项）。 */
+function questionRequest({ id = 'q1', multiSelect = false } = {}) {
+  return {
+    agent: { session: { id: 'root' } },
+    questions: [{
+      id,
+      header: '发版',
+      question: '走哪条线？',
+      options: [
+        { label: 'staging', description: '预发' },
+        { label: 'prod', description: '生产' },
+        { label: 'canary' },
+      ],
+      multiSelect,
+    }],
+  }
+}
+
+function textEvent(text, { userId = 'ou_me' } = {}) {
+  return {
+    schema: '2.0',
+    header: { event_type: 'im.message.receive_v1', token: 'tok' },
+    event: {
+      sender: { sender_id: { open_id: userId } },
+      message: { chat_id: 'oc_dm', chat_type: 'p2p', message_id: 'om_1', content: JSON.stringify({ text }), mentions: [] },
+    },
+  }
+}
+
+function cardEvent(value, { openId = 'ou_me' } = {}) {
+  return { schema: '2.0', header: { event_type: 'card.action.trigger', token: 'tok' }, event: { operator: { open_id: openId }, action: { value } } }
+}
+
+test('问答：发选项卡片，文字回「2」后返回对应选项', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, questionHandler } = mount('cli_q_text')
+    let nextCalled = false
+    const answerPromise = questionHandler(questionRequest(), () => { nextCalled = true; return Promise.resolve({ answers: [] }) })
+
+    await waitFor(() => feishu.sent.length === 1, '问答卡片')
+    const card = JSON.parse(feishu.sent[0].body.content)
+    const action = card.elements.find((item) => item.tag === 'action')
+    assert.equal(action.actions.length, 3)
+    assert.deepEqual(action.actions[1].value, { kind: 'question', id: 'q1', selected: ['prod'] })
+
+    const res = await postCallback(callback, textEvent('2'))
+    assert.equal(res.json().question, 'prod')
+
+    const answers = await answerPromise
+    assert.deepEqual(answers, { answers: [{ id: 'q1', selected: ['prod'] }] })
+    assert.equal(nextCalled, false)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('问答：点按钮生效，并回一个已回答的结果卡', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, questionHandler } = mount('cli_q_button')
+    const answerPromise = questionHandler(questionRequest({ id: 'q2' }), () => Promise.resolve({ answers: [] }))
+    await waitFor(() => feishu.sent.length === 1, '问答卡片')
+
+    const res = await postCallback(callback, cardEvent({ kind: 'question', id: 'q2', selected: ['canary'] }))
+    const payload = res.json()
+    assert.equal(payload.toast.type, 'success')
+    assert.match(payload.toast.content, /已回答/)
+    assert.match(payload.card.data.elements[0].text.content, /canary/)
+
+    assert.deepEqual(await answerPromise, { answers: [{ id: 'q2', selected: ['canary'] }] })
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('问答：多选题发编号清单（无按钮），回「1 3」选中两个', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, questionHandler } = mount('cli_q_multi')
+    const answerPromise = questionHandler(questionRequest({ id: 'q3', multiSelect: true }), () => Promise.resolve({ answers: [] }))
+    await waitFor(() => feishu.sent.length === 1, '问答卡片')
+
+    const card = JSON.parse(feishu.sent[0].body.content)
+    assert.equal(card.elements.find((item) => item.tag === 'action'), undefined, '多选题不该出按钮')
+    assert.match(card.elements.at(-1).elements[0].content, /「1 3」/)
+
+    const res = await postCallback(callback, textEvent('1 3'))
+    assert.equal(res.json().question, 'staging、canary')
+    assert.deepEqual(await answerPromise, { answers: [{ id: 'q3', selected: ['staging', 'canary'] }] })
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('问答：不是编号的文字当作自定义回答', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, questionHandler } = mount('cli_q_custom')
+    const answerPromise = questionHandler(questionRequest({ id: 'q4' }), () => Promise.resolve({ answers: [] }))
+    await waitFor(() => feishu.sent.length === 1, '问答卡片')
+
+    await postCallback(callback, textEvent('都别用，走蓝绿'))
+    const answers = await answerPromise
+    assert.deepEqual(answers.answers[0].selected, [])
+    assert.equal(answers.answers[0].custom, '都别用，走蓝绿')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('问答：一次问多个问题时交还 GUI（避免答案错位）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { questionHandler } = mount('cli_q_many')
+    let nextCalled = false
+    const result = await questionHandler(
+      { agent: { session: { id: 'root' } }, questions: [{ id: 'a', question: '一？' }, { id: 'b', question: '二？' }] },
+      () => { nextCalled = true; return Promise.resolve({ answers: [] }) },
+    )
+    assert.equal(nextCalled, true)
+    assert.deepEqual(result, { answers: [] })
+    assert.equal(feishu.sent.length, 0, '不该发卡片')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('问答自检接口：发卡片、回编号、把结论回显', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { page, callback } = mount('cli_q_selftest')
+    const pageRes = fakeResponse()
+    await page.handler(fakeRequest({ url: PREFIX }), pageRes)
+    const token = pageRes.state.body.match(/name="feishu-notify-token" content="([^"]+)"/)[1]
+
+    const res = fakeResponse()
+    const pendingResponse = Promise.resolve(
+      page.handler(fakeRequest({ method: 'POST', url: `${PREFIX}/api/question-test`, headers: { 'x-feishu-notify-token': token }, body: {} }), res),
+    )
+    await waitFor(() => feishu.sent.length === 1, '自检问答卡片')
+    const card = JSON.parse(feishu.sent[0].body.content)
+    const action = card.elements.find((item) => item.tag === 'action')
+    const id = action.actions[0].value.id
+
+    await postCallback(callback, cardEvent({ kind: 'question', id, selected: ['选项 B'] }))
+    await pendingResponse
+    assert.equal(res.state.status, 200)
+    assert.equal(res.json().outcome, '选项 B')
+  } finally {
+    feishu.restore()
+  }
+})

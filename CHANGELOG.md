@@ -4,6 +4,38 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.12.0] — 2026-11-05
+
+`ask_user_question` 的多选项也能在飞书里选了。
+
+### Added
+
+- **交互问答**：接管宿主瀑布 `user-questions/request`
+  （`(this, request, next) => Promise<AskUserQuestionAnswer>`），把题目和选项发到飞书，
+  用户点选中即返回 `{ answers: [{ id, selected }] }`，agent 继续。
+  - 单选且选项 ≤ 5 → **一个选项一个按钮**；
+  - 多选（`multiSelect`）或选项 > 5 → 卡片列**编号清单**，回复 `1 3` / `1,3` 选多个；
+  - 回复的不是编号 → 当作 **`custom`** 自定义回答；
+  - 超时（默认 60 秒）/ 发送失败 / 中途被中止 → `next()` 交还 GUI；
+  - 一次问多个问题时直接交还 GUI，避免答案错位。
+- `lib/questions.js`：回复解析（编号 / 标签 / 多选 / 自定义）、待答登记、卡片与结果卡，纯逻辑。
+- `POST /api/question-test` + 配置页「发一张测试问题卡」按钮：发真卡片、等你选、回显结论。
+- 配置页会把待答问题（`pendingQuestions`）一并显示。
+
+### Fixed
+
+- 瀑布参数识别失败时不再拿空对象硬跑（原来会白等满一次 60 秒超时），直接 `next()`。
+
+### Notes
+
+- 多选在卡片按钮上做不到（按钮天然单选），所以走文字；这不是妥协，是飞书卡片的限制。
+- 按钮回调同样需要飞书后台订阅 `card.action.trigger`；没订阅时用文字回复。
+
+### Tests
+
+- 214 tests (was 201)：回复解析的多形态、待答登记与超时、卡片分档（按钮 / 编号清单）、
+  瀑布接线（文字 / 按钮 / 自定义 / 多问题回落）、自检接口往返。
+
 ## [0.11.3] — 2026-11-05
 
 实测按钮链路时发现一次审批会收到**两条消息**，修掉。
