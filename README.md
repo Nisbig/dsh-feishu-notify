@@ -11,6 +11,16 @@ Push a notification when a [DSH (DeepSeek Harness)](https://github.com/deepseek-
 
 **First time here? Read [setup from scratch (quickstart)](docs/quickstart.md)** — environment → profile entry → Feishu app → `.env` → point-and-click page.
 
+> **Current focus: Feishu.** WeCom / DingTalk / Slack / Discord / Telegram / email / generic webhook all still
+> work and are covered by tests, but the docs and the settings page are Feishu-first. To show only Feishu:
+>
+> ```yaml
+> ui:
+>   focusChannels: [feishu]   # set to [] to show all eight channels again
+> ```
+>
+> Presentation only — nothing about the behaviour changes.
+
 ```
 ✅ 任务完成 · 日常
 项目：日常

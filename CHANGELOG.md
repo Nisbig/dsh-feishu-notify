@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.12.1] — 2026-11-05
+
+配置页可以**只显示飞书**，其余渠道先藏起来（功能都在，只是不摆出来）。
+
+### Added
+
+- `ui.focusChannels: [feishu]` —— 配置页只渲染列出的渠道；`[]`（默认）恢复显示全部八个。
+  只影响页面呈现，不影响代码、配置与发送。
+- 环境变量 `DSH_NOTIFY_UI_FOCUS_CHANNELS` 也能设置。
+- 页面在只显示部分渠道时，会注明「其余渠道已实现但暂时隐藏，把 `ui.focusChannels` 设为 `[]` 恢复」。
+
+### Changed
+
+- 文档把「当前重点：飞书」写在最前面，其余渠道标注为后续开发。
+
+### Tests
+
+- 217 tests (was 214)：`resolveUi` 归一化、`/api/state` 的渠道过滤、
+  `ui` 配置的保存与 env 接管。
+
 ## [0.12.0] — 2026-11-05
 
 `ask_user_question` 的多选项也能在飞书里选了。

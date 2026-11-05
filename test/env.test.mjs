@@ -127,6 +127,8 @@ test('所有绑定都指向真实存在的配置字段', () => {
       assert.ok(Object.hasOwn(base.inbound, binding.inbound), `inbound.${binding.inbound} 不存在`)
     } else if (binding.interactive !== undefined) {
       assert.ok(Object.hasOwn(base.interactive, binding.interactive), `interactive.${binding.interactive} 不存在`)
+    } else if (binding.ui !== undefined) {
+      assert.ok(Object.hasOwn(base.ui, binding.ui), `ui.${binding.ui} 不存在`)
     } else {
       assert.ok(binding.global === 'events' || Object.hasOwn(base, binding.global), `${binding.global} 不存在`)
     }

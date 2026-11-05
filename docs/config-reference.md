@@ -159,6 +159,19 @@
 > 安全前提：**只应在本机可信任的会话里打开**，并把 `allowFromUsers`（或 `inbound.allowedUserIds`）设成你自己的 `open_id`。
 > 卡片按钮的回调走长连接，因此即使 `inbound.enabled` 为 false，只要 `interactive.enabled` 为 true 也会连一次长连接。
 
+## 配置页显示范围（`ui`）
+
+只影响**页面呈现**，不影响功能。想让配置页暂时只露出飞书，就把它设成 `[feishu]`。
+
+| 字段 | 默认值 | 说明 | 环境变量 |
+|---|---|---|---|
+| `focusChannels` | `[]` | 配置页只显示这些渠道（`[]` = 全部显示）。功能都在，只是不摆出来 | `DSH_NOTIFY_UI_FOCUS_CHANNELS` |
+
+```yaml
+ui:
+  focusChannels: [feishu]   # 只显示飞书；改成 [] 恢复显示全部八个渠道
+```
+
 ## 环境变量全表
 
 全部以 `DSH_NOTIFY_` 开头。读取顺序（前者覆盖后者）：`process.env` → `DSH_NOTIFY_ENV_FILE` → `~/.dsh/dsh-feishu-notify.env` → `~/.dsh/.env` → `<cwd>/.env`。
@@ -216,6 +229,7 @@
 | `DSH_NOTIFY_INTERACTIVE_TIMEOUT_MS` | `interactive.timeoutMs` | 数字 |
 | `DSH_NOTIFY_INTERACTIVE_ALLOW_USERS` | `interactive.allowFromUsers` | 列表 |
 | `DSH_NOTIFY_INTERACTIVE_CARD_TRANSPORT` | `interactive.cardTransport` | string |
+| `DSH_NOTIFY_UI_FOCUS_CHANNELS` | `undefined` | 列表 |
 
 > 「写了地址就等于启用」：只填 `..._WEBHOOKS` / `..._BOT_TOKEN` / `..._HOST` 时会自动把该渠道的 `enabled` 打开；想显式关闭就写 `<渠道>_ENABLED=false`。
 

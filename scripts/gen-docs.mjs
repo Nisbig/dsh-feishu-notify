@@ -29,7 +29,7 @@ const TYPE_LABEL = {
 }
 
 /** DEFAULTS 里不在 channels / inbound 下的键（全局行为）。 */
-const GLOBAL_KEYS = Object.keys(DEFAULTS).filter((key) => key !== 'channels' && key !== 'inbound' && key !== 'interactive')
+const GLOBAL_KEYS = Object.keys(DEFAULTS).filter((key) => key !== 'channels' && key !== 'inbound' && key !== 'interactive' && key !== 'ui')
 
 /** 全局字段的中文说明（生成文档用；新增字段忘了写这里会被测试揪出来）。 */
 const GLOBAL_NOTES = {
@@ -70,6 +70,11 @@ const INTERACTIVE_NOTES = {
   cardTransport: '卡片回调来源：`ws` 长连接（默认，无需公网）/ `webhook` 复用回调地址',
 }
 
+/** 配置页显示范围的中文说明。 */
+const UI_NOTES = {
+  focusChannels: '配置页只显示这些渠道（`[]` = 全部显示）。功能都在，只是不摆出来',
+}
+
 /** 把默认值渲染成适合表格的短文本。 */
 function formatDefault(value) {
   if (value === undefined) return '—'
@@ -86,6 +91,7 @@ function envFor(scope) {
     if (scope.channel !== undefined) return item.channel === scope.channel && item.field === scope.field
     if (scope.inbound !== undefined) return item.inbound === scope.inbound
     if (scope.interactive !== undefined) return item.interactive === scope.interactive
+    if (scope.ui !== undefined) return item.ui === scope.ui
     return item.global === scope.global
   })
   return binding === undefined ? '' : `\`${binding.name}\``
@@ -171,6 +177,23 @@ export function renderConfigReference() {
   lines.push('')
   lines.push('> 安全前提：**只应在本机可信任的会话里打开**，并把 `allowFromUsers`（或 `inbound.allowedUserIds`）设成你自己的 `open_id`。')
   lines.push('> 卡片按钮的回调走长连接，因此即使 `inbound.enabled` 为 false，只要 `interactive.enabled` 为 true 也会连一次长连接。')
+  lines.push('')
+
+  lines.push('## 配置页显示范围（`ui`）')
+  lines.push('')
+  lines.push('只影响**页面呈现**，不影响功能。想让配置页暂时只露出飞书，就把它设成 `[feishu]`。')
+  lines.push('')
+  lines.push('| 字段 | 默认值 | 说明 | 环境变量 |')
+  lines.push('|---|---|---|---|')
+  for (const [key, value] of Object.entries(DEFAULTS.ui)) {
+    const note = UI_NOTES[key] ?? '（缺说明，请补 UI_NOTES）'
+    lines.push(`| \`${key}\` | ${formatDefault(value)} | ${note} | ${envFor({ ui: key })} |`)
+  }
+  lines.push('')
+  lines.push('```yaml')
+  lines.push('ui:')
+  lines.push('  focusChannels: [feishu]   # 只显示飞书；改成 [] 恢复显示全部八个渠道')
+  lines.push('```')
   lines.push('')
 
   lines.push('## 环境变量全表')

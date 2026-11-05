@@ -11,6 +11,16 @@ DSH（DeepSeek Harness）每轮对话结束时，向**飞书**推送任务完成
 
 **第一次用？直接看 [从零配置（quickstart）](docs/quickstart.md)**：环境 → 挂 profile → 飞书后台建应用 → 写 `.env` → 页面里点选，一步步来。
 
+> **当前开发重点：飞书。** 企业微信 / 钉钉 / Slack / Discord / Telegram / 邮件 / 通用 Webhook 的代码都在、
+> 也有测试，但**文档与配置页优先按飞书讲**。想让配置页只露出飞书：
+>
+> ```yaml
+> ui:
+>   focusChannels: [feishu]   # 改成 [] 恢复显示全部八个渠道
+> ```
+>
+> 只影响页面呈现，不影响功能。
+
 ```
 ✅ 任务完成 · 日常
 项目：日常
