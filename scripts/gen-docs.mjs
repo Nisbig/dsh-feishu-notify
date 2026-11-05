@@ -29,7 +29,7 @@ const TYPE_LABEL = {
 }
 
 /** DEFAULTS 里不在 channels / inbound 下的键（全局行为）。 */
-const GLOBAL_KEYS = Object.keys(DEFAULTS).filter((key) => key !== 'channels' && key !== 'inbound')
+const GLOBAL_KEYS = Object.keys(DEFAULTS).filter((key) => key !== 'channels' && key !== 'inbound' && key !== 'interactive')
 
 /** 全局字段的中文说明（生成文档用；新增字段忘了写这里会被测试揪出来）。 */
 const GLOBAL_NOTES = {
@@ -62,6 +62,14 @@ const INBOUND_NOTES = {
   sessionId: '指令交给哪个会话；空 = 最近一个根会话',
 }
 
+/** 「在飞书里直接批准」字段的中文说明。 */
+const INTERACTIVE_NOTES = {
+  enabled: '总闸；打开后工具审批会发成带按钮的卡片（等于把执行权限交给飞书侧）',
+  timeoutMs: '等多久；超时自动交回 GUI，不会卡住 agent（5 秒 ~ 10 分钟）',
+  allowFromUsers: '允许点按钮 / 回复的人 `open_id`；空 = 回退到 `inbound.allowedUserIds`',
+  cardTransport: '卡片回调来源：`ws` 长连接（默认，无需公网）/ `webhook` 复用回调地址',
+}
+
 /** 把默认值渲染成适合表格的短文本。 */
 function formatDefault(value) {
   if (value === undefined) return '—'
@@ -77,6 +85,7 @@ function envFor(scope) {
   const binding = ENV_BINDINGS.find((item) => {
     if (scope.channel !== undefined) return item.channel === scope.channel && item.field === scope.field
     if (scope.inbound !== undefined) return item.inbound === scope.inbound
+    if (scope.interactive !== undefined) return item.interactive === scope.interactive
     return item.global === scope.global
   })
   return binding === undefined ? '' : `\`${binding.name}\``
@@ -148,6 +157,22 @@ export function renderConfigReference() {
   }
   lines.push('')
 
+  lines.push('## 在飞书里直接批准（`interactive`）')
+  lines.push('')
+  lines.push('打开后，工具审批不再只是「提醒你」，而是发一张带 **允许一次 / 拒绝** 按钮的交互卡片；')
+  lines.push('点按钮（或回复「允许 / 拒绝」）就地生效，不用切回电脑。超时自动交回 GUI。')
+  lines.push('')
+  lines.push('| 字段 | 默认值 | 说明 | 环境变量 |')
+  lines.push('|---|---|---|---|')
+  for (const [key, value] of Object.entries(DEFAULTS.interactive)) {
+    const note = INTERACTIVE_NOTES[key] ?? '（缺说明，请补 INTERACTIVE_NOTES）'
+    lines.push(`| \`${key}\` | ${formatDefault(value)} | ${note} | ${envFor({ interactive: key })} |`)
+  }
+  lines.push('')
+  lines.push('> 安全前提：**只应在本机可信任的会话里打开**，并把 `allowFromUsers`（或 `inbound.allowedUserIds`）设成你自己的 `open_id`。')
+  lines.push('> 卡片按钮的回调走长连接，因此即使 `inbound.enabled` 为 false，只要 `interactive.enabled` 为 true 也会连一次长连接。')
+  lines.push('')
+
   lines.push('## 环境变量全表')
   lines.push('')
   lines.push(`全部以 \`${ENV_PREFIX}\` 开头。读取顺序（前者覆盖后者）：\`process.env\` → \`DSH_NOTIFY_ENV_FILE\` → \`~/.dsh/dsh-feishu-notify.env\` → \`~/.dsh/.env\` → \`<cwd>/.env\`。`)
@@ -159,7 +184,9 @@ export function renderConfigReference() {
       ? `\`channels.${binding.channel}.${binding.field}\``
       : binding.inbound !== undefined
         ? `\`inbound.${binding.inbound}\``
-        : `\`${binding.global}\``
+        : binding.interactive !== undefined
+          ? `\`interactive.${binding.interactive}\``
+          : `\`${binding.global}\``
     lines.push(`| \`${binding.name}\` | ${where} | ${TYPE_LABEL[binding.kind] ?? binding.kind} |`)
   }
   lines.push('')

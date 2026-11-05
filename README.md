@@ -30,6 +30,7 @@ session session-xxxx · D:\projects\日常
 - **Pick the group or DM** — no more copying `chat_id`s. The 「飞书会话」 card turns targets into removable chips and fills a dropdown split into 单聊 / 群聊; a chat that never talked to the bot is resolved through `im/v1/chats/:chat_id`, and anything else can be pasted by hand. One chat can be tested on its own.
 - **Receive mode is a choice, not a config key**: push only / long connection (no public URL) / public URL callback — with the reason and the exact callback URL spelled out.
 - **Content detail is a switch**: full or trimmed-to-N-characters answer, and whether to include duration, tool count and workspace path.
+- **Approve from Feishu**: tool approvals arrive as a card with **✅ Allow once / ❌ Deny** buttons — one tap and the agent continues, no trip back to the desktop. Replying 「允许 / 拒绝」 works too, and a timeout hands the decision back to the GUI.
 - **Turn outcomes, not just success**: `completed` / `error` / `blocked` / `aborted` / `max-tokens` / `interrupted` / `forked`, each with its own emoji, label and card colour.
 - **Pings when it needs you**: tool-approval requests (`🔐 等待你确认`), `ask_user_question` prompts (`❓ 等待你回答`, with the question text in the card) and blocked goals (`⛔ 目标受阻`, opt-in). These bypass `minDurationMs` and the subagent filter.
 - **Rich card or plain text**: project, task, duration, tool-call count, final answer excerpt, session id.
@@ -124,6 +125,29 @@ The catalogue lives in `~/.dsh/dsh-feishu-notify.chats.json` (chat id, name and 
 **③ Whitelist (`allowedChatIds`)** — same picker; 「与推送目标一致」 copies the notification targets. Empty whitelist = every command rejected. The whitelist gates inbound only, never outbound.
 
 **Rate limit (`maxPerMinute`)** — per chat, 60-second sliding window, default **6/min**. Edit it on the page (1–600) or set **`0` for no limit**; saving applies immediately, no restart. It only gates inbound commands, never outbound notifications.
+
+### Approve from Feishu
+
+Off by default. When enabled, an approval request becomes a card:
+
+```
+🔐 等待你批准
+工具：pwsh      原因：需要写入工作区
+[ ✅ 允许一次 ]  [ ❌ 拒绝 ]
+点按钮即可；也可以回复「允许」或「拒绝」。60 秒内有效，超时自动回到电脑上处理。
+```
+
+Tapping a button turns the card into a receipt (who decided, what) and the agent continues at once.
+
+| Behaviour | Detail |
+|---|---|
+| Text fallback | Reply `允许` / `拒绝`; with several pending use `允许 2` to pick one |
+| Timeout | 60 s by default, then `next()` hands the decision back to the GUI — the plugin only accelerates, it never blocks the agent |
+| Who may tap | Only `interactive.allowFromUsers` (falls back to `inbound.allowedUserIds`); anyone else gets 「你没有权限操作这条审批」 |
+
+> ⚠️ Enabling this hands the "may execute on this machine" decision to the Feishu side: **whoever can tap the button can approve**.
+> Put your own `open_id` there and only use it in chats you control. Callbacks use the long connection by default (no public URL);
+> if you already run a public callback, set the transport to `webhook` to reuse that endpoint.
 
 ### Content detail
 

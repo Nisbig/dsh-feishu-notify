@@ -4,6 +4,36 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.11.0] — 2026-11-05
+
+在飞书里**直接批准**，不用切回电脑。
+
+### Added
+
+- **交互审批（`interactive`）**：DSH 每次触发工具审批时，插件把它扣下来，发一张带
+  「✅ 允许一次 / ❌ 拒绝」按钮的飞书卡片；点一下就返回 `allowed-once` / `rejected`，
+  agent 立即继续。点完卡片会就地变成结果卡（谁批的、批了什么）。
+  - 文字兜底：也能直接回「允许」/「拒绝」（支持「允许 2」指定第几个待决项）；
+  - 超时（默认 60 秒）自动 `next()` 交回 GUI，**绝不会**把 agent 卡住；
+  - 卡片发送失败、turn 被中止，同样立刻回落；
+  - 卡片回调支持两条路：`cardTransport: ws`（长连接，默认，无需公网）或 `webhook`（复用回调地址）；
+  - 只有 `allowFromUsers`（留空则用 `inbound.allowedUserIds`）里的人点按钮才生效，
+    其他人会收到「你没有权限操作这条审批」。
+- `lib/interactions.js`：待决登记（按 id / 序号）、回复解析、卡片与结果卡拼装，纯逻辑无 I/O。
+- `channels/feishu.sendRaw()`：发送任意消息体（审批卡片不再经过 `summarize()`）。
+- 配置页新增「在飞书里直接批准」卡片：开关、等待秒数、允许名单、回调通道，并显示当前待决数量。
+
+### Security
+
+- 默认**关闭**。打开等于把「在这台机器上执行命令」的权限交给飞书侧，所以只允许白名单里的人操作，
+  卡片上会写明要执行的工具名与原因。
+
+### Tests
+
+- 196 tests (was 185)：回复解析、权限判定、待决登记与超时、卡片结构、
+  宿主瀑布 → 发卡 → 文字/按钮 → outcome 的端到端接线、发送失败回落、
+  以及用假 SDK 验证长连接注册了 `card.action.trigger`。
+
 ## [0.10.4] — 2026-11-05
 
 打包出来能给别人用了——实测 `dsh plugin add <tgz>` 时踩到一个坑并修掉。

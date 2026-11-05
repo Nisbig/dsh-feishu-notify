@@ -3,6 +3,32 @@
 > 状态：**已实现但默认关闭**。`inbound.enabled: false`，白名单为空时拒绝一切请求。
 > 打开之前请先读完本文的安全章节。
 
+> 相关：[在飞书里直接批准](#在飞书里直接批准交互审批) —— 把工具审批变成带按钮的卡片，点一下就生效。
+
+## 在飞书里直接批准（交互审批）
+
+除了「下发指令」，DSH 还能把**工具审批**搬到飞书：
+
+```
+宿主广播 approval/request（瀑布）
+      │  插件扣住这次请求，发一张卡片
+      ▼
+🔐 等待你批准  工具：pwsh  原因：需要写入工作区
+[ ✅ 允许一次 ] [ ❌ 拒绝 ]
+      │  点按钮 → card.action.trigger（长连接或回调地址）→ 或直接回「允许」
+      ▼
+返回 'allowed-once' / 'rejected' → agent 继续
+```
+
+- **不是 hack**：用的是宿主给的正式扩展点——`approval/request` 瀑布（监听器可扣住请求并返回
+  `ApprovalOutcome`），以及 `ctx.userQuestions`（提问）。调 `next()` 表示交还给 GUI。
+- **不会卡住**：超时（默认 60 秒）、卡片发送失败、turn 被中止，都会 `next()` 回落。
+- **默认关闭**：`interactive.enabled: false`。打开等于把执行权限交给飞书侧，所以只允许
+  `interactive.allowFromUsers`（留空回退 `inbound.allowedUserIds`）里的人操作。
+- **回调通道**：`cardTransport: ws`（长连接，默认，无需公网）或 `webhook`（复用
+  `/plugins/feishu-notify/callback`）。用 `webhook` 时即使 `inbound.enabled` 是 false，端点也会为
+  卡片动作放行。
+
 ## 为什么需要另起一套
 
 现在用的是**群自定义机器人 webhook**：单向、只能发。它**不可能**收到任何回调。

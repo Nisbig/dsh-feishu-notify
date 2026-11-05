@@ -144,6 +144,21 @@
 | `maxPerMinute` | `6` | 每个会话独立的 60 秒窗口；`0` = 不限制，最大 600 | `DSH_NOTIFY_INBOUND_MAX_PER_MINUTE` |
 | `sessionId` | `''` | 指令交给哪个会话；空 = 最近一个根会话 | `DSH_NOTIFY_INBOUND_SESSION_ID` |
 
+## 在飞书里直接批准（`interactive`）
+
+打开后，工具审批不再只是「提醒你」，而是发一张带 **允许一次 / 拒绝** 按钮的交互卡片；
+点按钮（或回复「允许 / 拒绝」）就地生效，不用切回电脑。超时自动交回 GUI。
+
+| 字段 | 默认值 | 说明 | 环境变量 |
+|---|---|---|---|
+| `enabled` | `false` | 总闸；打开后工具审批会发成带按钮的卡片（等于把执行权限交给飞书侧） | `DSH_NOTIFY_INTERACTIVE_ENABLED` |
+| `timeoutMs` | `60000` | 等多久；超时自动交回 GUI，不会卡住 agent（5 秒 ~ 10 分钟） | `DSH_NOTIFY_INTERACTIVE_TIMEOUT_MS` |
+| `allowFromUsers` | `[]` | 允许点按钮 / 回复的人 `open_id`；空 = 回退到 `inbound.allowedUserIds` | `DSH_NOTIFY_INTERACTIVE_ALLOW_USERS` |
+| `cardTransport` | `ws` | 卡片回调来源：`ws` 长连接（默认，无需公网）/ `webhook` 复用回调地址 | `DSH_NOTIFY_INTERACTIVE_CARD_TRANSPORT` |
+
+> 安全前提：**只应在本机可信任的会话里打开**，并把 `allowFromUsers`（或 `inbound.allowedUserIds`）设成你自己的 `open_id`。
+> 卡片按钮的回调走长连接，因此即使 `inbound.enabled` 为 false，只要 `interactive.enabled` 为 true 也会连一次长连接。
+
 ## 环境变量全表
 
 全部以 `DSH_NOTIFY_` 开头。读取顺序（前者覆盖后者）：`process.env` → `DSH_NOTIFY_ENV_FILE` → `~/.dsh/dsh-feishu-notify.env` → `~/.dsh/.env` → `<cwd>/.env`。
@@ -197,6 +212,10 @@
 | `DSH_NOTIFY_INBOUND_PREFIX` | `inbound.commandPrefix` | string |
 | `DSH_NOTIFY_INBOUND_MAX_PER_MINUTE` | `inbound.maxPerMinute` | 数字 |
 | `DSH_NOTIFY_INBOUND_SESSION_ID` | `inbound.sessionId` | string |
+| `DSH_NOTIFY_INTERACTIVE_ENABLED` | `interactive.enabled` | bool |
+| `DSH_NOTIFY_INTERACTIVE_TIMEOUT_MS` | `interactive.timeoutMs` | 数字 |
+| `DSH_NOTIFY_INTERACTIVE_ALLOW_USERS` | `interactive.allowFromUsers` | 列表 |
+| `DSH_NOTIFY_INTERACTIVE_CARD_TRANSPORT` | `interactive.cardTransport` | string |
 
 > 「写了地址就等于启用」：只填 `..._WEBHOOKS` / `..._BOT_TOKEN` / `..._HOST` 时会自动把该渠道的 `enabled` 打开；想显式关闭就写 `<渠道>_ENABLED=false`。
 
