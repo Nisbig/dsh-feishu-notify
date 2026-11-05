@@ -87,3 +87,25 @@ test('从页面保存时不会把 ui 抹掉', async () => {
   assert.deepEqual(captured.ui.focusChannels, ['feishu'], '保存后 ui 必须还在')
   assert.equal(captured.titlePrefix, 'DSH2')
 })
+test('会话下拉用中文标题：优先宿主标题投影，取不到用第一句用户消息', async () => {
+  const webServer = fakeWebServer()
+  const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
+  const roots = [{ id: 'session-abc1234', status: 'idle', session: { id: 'session-abc1234' } }]
+  const extraServices = { sessionProjections: { snapshot: () => ({ values: { title: { title: '接入飞书通知' } } }) } }
+  const mounted = fakeCtx({ roots, webServer, entry, extraServices })
+  apply(mounted.ctx, { uiPrefix: PREFIX })
+  const page = webServer.routes.find((item) => item.path === PREFIX)
+
+  const withTitle = await getState(page)
+  assert.equal(withTitle.sessions[0].label, '接入飞书通知', '应当用宿主的标题')
+
+  // 投影不可用时退回「第一句用户消息」
+  const webServer2 = fakeWebServer()
+  const mounted2 = fakeCtx({ roots, webServer: webServer2, entry })
+  apply(mounted2.ctx, { uiPrefix: PREFIX })
+  const page2 = webServer2.routes.find((item) => item.path === PREFIX)
+  mounted2.emit(roots[0], { type: 'user/message', time: 1000, data: { content: [{ type: 'text', text: '把周报整理成 docx' }], source: { kind: 'user' } } })
+
+  const withFallback = await getState(page2)
+  assert.equal(withFallback.sessions[0].label, '把周报整理成 docx')
+})

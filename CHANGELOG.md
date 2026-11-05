@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.13.1] — 2026-11-05
+
+「指令交给哪个会话」的下拉不再回显 `session-xxxx`。
+
+### Changed
+
+- 会话下拉显示**中文标题**，来源按优先级：
+  1. 宿主的标题投影（`sessionProjections` 的 `title` 单元，就是 GUI 里那个会话标题）；
+  2. 取不到就用「这个会话的第一句用户消息」（比 id 有意义）；
+  3. 都没有才显示「未命名会话 #末 4 位」。
+  完整 session id 收进选项的 `title` 悬停提示。
+- 下面的提示文案同步改成用名字（「当前会自动交给最近一个会话：接入飞书通知」）。
+
+### Tests
+
+- 221 tests (was 220)：标题投影优先、第一句用户消息兜底。
+
 ## [0.13.0] — 2026-11-05
 
 三件事：会话显示名字、超时补一条提示、提问改双通道。
