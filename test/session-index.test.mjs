@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { listSessionIndex, readSessionMeta, DEFAULT_LIMIT } from '../lib/session-index.js'
+import { listSessionIndex, readSessionMeta, readArchivedIds, readWorkspaces, pickWorkspace, DEFAULT_LIMIT } from '../lib/session-index.js'
 
 /** 造一份投影缓存文件。 */
 function writeSession(dir, { id, title, first, cwd, mtime }) {
@@ -63,4 +63,41 @@ test('listSessionIndex：limit 生效', () => {
     writeSession(dir, { id: `s${index}`, title: `t${index}`, cwd: 'D:\\proj', mtime: 1_700_000_000 + index * 1000 })
   }
   assert.equal(listSessionIndex({ dir, limit: 2 }).length, 2)
+})
+test('归档清单：带/不带 session- 前缀都能匹配', () => {
+  const dir = tempDir()
+  const file = path.join(dir, 'workspace.json')
+  fs.writeFileSync(file, JSON.stringify({
+    global: { archivedSessionIds: ['session-aaaa1111', 'bbbb2222'] },
+    tables: { workspaces: { w1: { path: 'D:\\proj', title: '日常', sessionIds: ['session-aaaa1111', 'session-cccc3333'] } } },
+  }), 'utf8')
+
+  const archived = readArchivedIds(file)
+  assert.equal(archived.size, 2)
+  assert.ok(archived.has('aaaa1111'), '去掉前缀')
+  assert.ok(archived.has('bbbb2222'), '本来就无前缀')
+
+  const sessionsDir = tempDir()
+  writeSession(sessionsDir, { id: 'aaaa1111', title: '归档的', cwd: 'D:\\proj', mtime: 1_700_000_000 })
+  writeSession(sessionsDir, { id: 'cccc3333', title: '留着的', cwd: 'D:\\proj', mtime: 1_700_000_100 })
+  const kept = listSessionIndex({ dir: sessionsDir, excludeIds: archived })
+  assert.deepEqual(kept.map((item) => item.id), ['session-cccc3333'])
+})
+
+test('工作区：分组与按路径/会话反查', () => {
+  const dir = tempDir()
+  const file = path.join(dir, 'workspace.json')
+  fs.writeFileSync(file, JSON.stringify({
+    tables: { workspaces: {
+      w1: { path: 'D:\\proj', title: '日常', sessionIds: ['session-aaaa1111'] },
+      w2: { path: 'E:\\other', title: '别的', sessionIds: ['session-bbbb2222'] },
+    } },
+  }), 'utf8')
+
+  const workspaces = readWorkspaces(file)
+  assert.equal(workspaces.length, 2)
+  assert.equal(pickWorkspace(workspaces, { cwd: 'D:\\proj' }).title, '日常')
+  assert.equal(pickWorkspace(workspaces, { sessionId: 'session-bbbb2222' }).title, '别的')
+  assert.equal(pickWorkspace(workspaces, { cwd: 'F:\\nope' }), undefined)
+  assert.deepEqual(readWorkspaces(path.join(dir, 'missing.json')), [])
 })

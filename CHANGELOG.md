@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.2] — 2026-11-06
+
+`列表` 还是只有 1 条；顺带把归档的会话认清并排除。
+
+### Fixed
+
+- **真因**：`rosterSessions()` 用 `processPath()` 当项目目录去过滤会话，
+  而它并不是工作目录，于是「本项目」一个都匹配不上、历史部分归零，只剩运行中的那 1 条。
+  现在不再按路径猜，改为读 `workspace.json`。
+- **归档过滤**：`~/.dsh/storages/workspace.json` 的 `global.archivedSessionIds`
+  才是「已归档」的权威清单（id 带不带 `session-` 前缀都有，归一化后比对）。
+  `列表` 与配置页下拉都不再显示归档会话（本机 35 → 12）。
+- 清单每行带上所属**工作区名**（如「· 灵畿」），多项目一眼能分开。
+
+### Tests
+
+- 235 tests (was 233)：归档清单前缀归一化 + 过滤、工作区分组与按路径/会话反查。
+
 ## [0.14.1] — 2026-11-06
 
 `列表` 之前只有 1 条，因为只看了「正在运行」的 agent。
