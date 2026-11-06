@@ -1,0 +1,60 @@
+/**
+ * 多任务路由的解析与清单。
+ */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { parseRoute, formatSessionList, resolveRoute, createSessionRoster } from '../lib/session-router.js'
+
+test('解析：列表命令与「编号 + 内容」', () => {
+  assert.deepEqual(parseRoute('列表'), { kind: 'list' })
+  assert.deepEqual(parseRoute('  LS '), { kind: 'list' })
+  assert.deepEqual(parseRoute('会话'), { kind: 'list' })
+  assert.deepEqual(parseRoute('2 帮我看下日志'), { kind: 'route', index: 2, text: '帮我看下日志' })
+  assert.deepEqual(parseRoute('#3 跑一下测试'), { kind: 'route', index: 3, text: '跑一下测试' })
+  assert.deepEqual(parseRoute('1、整理周报'), { kind: 'route', index: 1, text: '整理周报' })
+  // 不是路由
+  assert.equal(parseRoute('帮我看下日志'), undefined)
+  assert.equal(parseRoute('2026 年的计划'), undefined, '没有分隔符的数字不当编号')
+  assert.equal(parseRoute('0 不行'), undefined, '编号从 1 开始')
+  assert.equal(parseRoute('2 '), undefined, '只有编号没有内容')
+  assert.equal(parseRoute(''), undefined)
+})
+
+test('清单渲染：编号 + 标题 + 状态，空清单有提示', () => {
+  const text = formatSessionList([
+    { id: 'session-aaaa1111', label: '接入飞书通知', status: 'running' },
+    { id: 'session-bbbb2222', label: '', status: '' },
+  ])
+  assert.match(text, /1\. 接入飞书通知（running）/)
+  assert.match(text, /2\. bb2222/, '没标题时用 id 末 6 位兜底')
+  assert.match(text, /编号 \+ 内容/)
+
+  assert.match(formatSessionList([]), /没有正在运行的会话/)
+})
+
+test('编号取会话：越界返回 undefined', () => {
+  const sessions = [{ id: 'a' }, { id: 'b' }]
+  assert.equal(resolveRoute(sessions, 1).id, 'a')
+  assert.equal(resolveRoute(sessions, 2).id, 'b')
+  assert.equal(resolveRoute(sessions, 3), undefined)
+  assert.equal(resolveRoute(sessions, 0), undefined)
+})
+
+test('清单快照：10 分钟有效，过期后必须重新发「列表」', () => {
+  let clock = 1_000_000
+  const roster = createSessionRoster({ ttlMs: 60_000, now: () => clock })
+  assert.equal(roster.current(), undefined, '还没发过清单')
+  assert.equal(roster.remember([{ id: 'a' }, { id: 'b' }]), 2)
+  assert.equal(roster.pick(2).id, 'b')
+
+  clock += 59_000
+  assert.equal(roster.pick(1).id, 'a', '还没过期')
+
+  clock += 2_000
+  assert.equal(roster.pick(1), undefined, '过期后编号失效')
+
+  roster.remember([{ id: 'c' }])
+  assert.equal(roster.pick(1).id, 'c', '重新发清单就换了新顺序')
+  roster.clear()
+  assert.equal(roster.current(), undefined)
+})

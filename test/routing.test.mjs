@@ -1,0 +1,136 @@
+/**
+ * 多任务路由接线：飞书里发「列表」拿编号，再发「2 内容」定点投递。
+ */
+import { test, after } from 'node:test'
+import assert from 'node:assert/strict'
+import { apply } from '../lib/index.js'
+import { fakeCtx, fakeWebServer, fakeRequest, fakeResponse, waitFor, closeAllServers } from './helpers.mjs'
+
+after(closeAllServers)
+
+const PREFIX = '/plugins/feishu-notify'
+const CALLBACK = `${PREFIX}/callback`
+
+function mockFeishu() {
+  const sent = []
+  const original = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    const target = String(url)
+    if (target.includes('tenant_access_token')) return { json: async () => ({ code: 0, tenant_access_token: 'tok-r', expire: 7200 }) }
+    if (target.includes('/im/v1/messages')) {
+      sent.push({ url: target, body: JSON.parse(init.body) })
+      return { json: async () => ({ code: 0, data: { message_id: 'om_r' } }) }
+    }
+    throw new Error(`未预期的请求：${target}`)
+  }
+  return { sent, restore: () => { globalThis.fetch = original } }
+}
+
+/** 两个「正在运行」的会话，各自记录收到的指令。 */
+function makeAgents() {
+  const inbox = { a: [], b: [] }
+  const agents = [
+    { id: 'session-aaaa1111', status: 'running', session: { id: 'session-aaaa1111' }, followup: (message) => inbox.a.push(message.content[0].text) },
+    { id: 'session-bbbb2222', status: 'running', session: { id: 'session-bbbb2222' }, followup: (message) => inbox.b.push(message.content[0].text) },
+  ]
+  return { agents, inbox }
+}
+
+function mount() {
+  const { agents, inbox } = makeAgents()
+  const webServer = fakeWebServer()
+  const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
+  const mounted = fakeCtx({ roots: agents, webServer, entry, extraServices: { sessionProjections: { snapshot: () => ({ values: { title: { title: '' } } }) } } })
+  apply(mounted.ctx, {
+    channels: { feishu: { enabled: true, useAppBot: true, appId: 'cli_route', appSecret: 'sec', receiveChatIds: ['oc_dm'] } },
+    inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
+  })
+  const callback = webServer.routes.find((item) => item.path === CALLBACK)
+  assert.ok(callback, '回调路由未注册')
+  return { mounted, callback, inbox, agents }
+}
+
+function textEvent(text) {
+  return {
+    schema: '2.0',
+    header: { event_type: 'im.message.receive_v1', token: 'tok' },
+    event: {
+      sender: { sender_id: { open_id: 'ou_me' } },
+      message: { chat_id: 'oc_dm', chat_type: 'p2p', message_id: 'om_1', content: JSON.stringify({ text }), mentions: [] },
+    },
+  }
+}
+
+async function post(route, body) {
+  const res = fakeResponse()
+  await route.handler(fakeRequest({ method: 'POST', url: CALLBACK, body }), res)
+  await waitFor(() => res.state.status !== 0, 'callback')
+  return res
+}
+
+test('路由：发「列表」回一份编号清单', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mount()
+    const res = await post(callback, textEvent('列表'))
+    assert.equal(res.json().listed, 2)
+    await waitFor(() => feishu.sent.length >= 1, '清单回执')
+    const text = String(feishu.sent[0].body.content)
+    assert.match(text, /1\. /)
+    assert.match(text, /2\. /)
+    assert.match(text, /编号 \+ 内容/)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('路由：「2 内容」投递到第二个会话', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mount()
+    await post(callback, textEvent('列表'))
+    const res = await post(callback, textEvent('2 帮我看下构建日志'))
+    assert.equal(res.json().routed, true)
+    assert.equal(res.json().session, 'session-bbbb2222')
+    assert.deepEqual(inbox.b, ['帮我看下构建日志'])
+    assert.deepEqual(inbox.a, [], '不该投给第一个')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('路由：没发过「列表」就发编号 → 提示先要清单，且不投递', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mount()
+    const res = await post(callback, textEvent('1 干活'))
+    assert.equal(res.json().routed, false)
+    assert.equal(res.json().reason, 'stale-roster')
+    assert.deepEqual(inbox.a, [])
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('路由：编号越界也提示', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mount()
+    await post(callback, textEvent('列表'))
+    const res = await post(callback, textEvent('9 干活'))
+    assert.equal(res.json().routed, false)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('路由：普通文本仍走默认会话（不受路由影响）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mount()
+    const res = await post(callback, textEvent('帮我把周报整理成 docx'))
+    assert.equal(res.json().accepted, true)
+  } finally {
+    feishu.restore()
+  }
+})
