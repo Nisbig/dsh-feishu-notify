@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.3] — 2026-11-06
+
+指定休眠会话时能真的唤醒了。
+
+### Fixed
+
+- 之前用 `agents.resume(id)` / `agents.open(id)` 去唤醒——签名是错的，全部抛错被吞掉，
+  于是永远回「唤醒不了」。宿主正确用法是：
+
+  ```js
+  const handle = await ctx.agents.resume({ resumeSessionId: id })
+  const agent = ctx.agents.get(id)     // 唤醒后再取
+  ```
+
+  现在按这个来，并**保留 AgentHandle**（不保留会被宿主回收）。
+- 唤醒失败的**具体原因**会直接回到飞书里（例如 `session is already active: …`），
+  不再是含糊的「唤醒不了」，方便判断是配置问题还是会话问题。
+
+### Tests
+
+- 235 tests：现有路由用例继续通过（唤醒路径需真机验证）。
+
 ## [0.14.2] — 2026-11-06
 
 `列表` 还是只有 1 条；顺带把归档的会话认清并排除。
