@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.4] — 2026-11-06
+
+唤醒休眠会话后一跑就报 `prompt variable "{{model}}" has no value`。
+
+### Fixed
+
+- 根因：`agents.resume({ resumeSessionId })` 没带 `agentOptions`，恢复出来的会话
+  **模型选择为空**，prompt 组装时 `{{model}}` 取不到值 → 整轮失败。
+- 现在从会话索引读 `modelSelection.lastUsed`（`{ provider, model, reasoningEffort }`）
+  并作为 `agentOptions` 传给 `resume`；该会话没记录时，退回用当前运行中会话的模型。
+- 连模型都没有的会话会**直接拦下**并说明原因，不再等它在跑完一圈后报错。
+
+### Tests
+
+- 236 tests：模型读取（含前缀归一化、空记录、缺文件）。
+
 ## [0.14.3] — 2026-11-06
 
 指定休眠会话时能真的唤醒了。

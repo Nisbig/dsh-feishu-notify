@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { listSessionIndex, readSessionMeta, readArchivedIds, readWorkspaces, pickWorkspace, DEFAULT_LIMIT } from '../lib/session-index.js'
+import { listSessionIndex, readSessionMeta, readArchivedIds, readWorkspaces, pickWorkspace, readSessionModel, DEFAULT_LIMIT } from '../lib/session-index.js'
 
 /** 造一份投影缓存文件。 */
 function writeSession(dir, { id, title, first, cwd, mtime }) {
@@ -100,4 +100,24 @@ test('工作区：分组与按路径/会话反查', () => {
   assert.equal(pickWorkspace(workspaces, { sessionId: 'session-bbbb2222' }).title, '别的')
   assert.equal(pickWorkspace(workspaces, { cwd: 'F:\\nope' }), undefined)
   assert.deepEqual(readWorkspaces(path.join(dir, 'missing.json')), [])
+})
+test('读会话模型：唤醒时必须带上，否则 {{model}} 为空', () => {
+  const dir = tempDir()
+  fs.writeFileSync(path.join(dir, 'session-mmmm1111.json'), JSON.stringify({
+    record: { identity: { cwd: 'D:\\proj' }, rows: {
+      title: { val: '前端日报' },
+      modelSelection: { val: { lastUsed: { provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: 'high' }, pending: null } },
+    } },
+  }), 'utf8')
+  fs.writeFileSync(path.join(dir, 'session-nnnn2222.json'), JSON.stringify({
+    record: { identity: { cwd: 'D:\\proj' }, rows: { title: { val: '没记录模型' }, modelSelection: { val: { lastUsed: null, pending: null } } } },
+  }), 'utf8')
+
+  assert.deepEqual(readSessionModel({ dir, id: 'session-mmmm1111' }), {
+    provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: 'high',
+  })
+  assert.equal(readSessionModel({ dir, id: 'mmmm1111' }).model, 'deepseek-flash', '不带 session- 前缀也认')
+  assert.equal(readSessionModel({ dir, id: 'session-nnnn2222' }), undefined)
+  assert.equal(readSessionModel({ dir, id: 'session-missing' }), undefined)
+  assert.equal(readSessionModel({ dir: '', id: 'x' }), undefined)
 })
