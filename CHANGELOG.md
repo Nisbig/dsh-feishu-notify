@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.14.1] — 2026-11-06
+
+`列表` 之前只有 1 条，因为只看了「正在运行」的 agent。
+
+### Fixed
+
+- 清单改成「**运行中的在前** + 本项目最近 12 个会话」，休眠的标「（未运行，会尝试唤醒）」。
+  原因：宿主只为正在跑的会话建 agent，界面里开着的其它会话在会话索引里。
+- 指定休眠会话时先试着唤醒（`agents.get` → `resume` / `open` / `load` 依次尝试）；
+  唤醒不了才回「先在 DSH 里打开它」，不会静默失败。
+
+### Tests
+
+- 233 tests：路由与清单渲染跟随新的状态标注。
+
 ## [0.14.0] — 2026-11-06
 
 多任务：在飞书里把一句话交给**指定的那个会话**。
