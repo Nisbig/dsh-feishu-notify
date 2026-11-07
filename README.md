@@ -136,6 +136,46 @@ The catalogue lives in `~/.dsh/dsh-feishu-notify.chats.json` (chat id, name and 
 
 **Rate limit (`maxPerMinute`)** — per chat, 60-second sliding window, default **6/min**. Edit it on the page (1–600) or set **`0` for no limit**; saving applies immediately, no restart. It only gates inbound commands, never outbound notifications.
 
+### Multi-task: hand a command to a specific session
+
+When several sessions are open in DSH, a plain message goes to the default one. To pick another, two steps:
+
+**① Send `列表` (list) to get numbers**
+
+```
+列表
+```
+
+The bot replies with **non-archived** sessions, running ones first:
+
+```
+可指定的会话（回复「编号 + 内容」即可指定）：
+1. dsh接入飞书或邮箱通知（running · 日常）
+2. 排查自动压缩失效问题（未运行，会尝试唤醒 · 灵畿）
+
+例：`2 帮我看下构建日志`
+```
+
+**② Reply with the number**
+
+```
+2 帮我看下构建日志
+```
+
+→ `✅ 已交给「排查自动压缩失效问题」：帮我看下构建日志`. `#2 …` and `1、…` work too.
+
+| Case | Behaviour |
+|---|---|
+| No number | Goes to the session chosen on the page, else the most recent one |
+| Number points at a **dormant** session | Woken with `agents.resume` (plus the model that session last used), then delivered |
+| Wake-up fails | The host's original error is echoed back — nothing is dropped silently |
+| More than 10 minutes since `列表` | Numbers expire; send `列表` again. They are pinned to the order you received, so re-listing beats misdelivering |
+| Out of range / session closed | Explicit hint, never delivered to the wrong session |
+
+> The list comes from the on-disk session index (`~/.dsh/storages/session_projcache/sessions`); titles are the
+> model-generated session titles. Archived sessions are excluded using
+> `archivedSessionIds` from `~/.dsh/storages/workspace.json`.
+
 ### Approve from Feishu
 
 Off by default. When enabled, an approval request becomes a card:
