@@ -1,16 +1,15 @@
-feat: address a session by title with @name (0.17.0)
+feat: make link health visible, retry transient sends, surface failures (0.18.0)
 
-Two-step (list then number) was clunky and the numbers expire. Now:
+The log only said 'connection started', so a dead WebSocket looked exactly like a
+live one, and a failed send was simply lost.
 
-  @前端日报 帮我看下构建日志
+- /api/state gains `health` (wsStartedAt, lastInboundAt, lastCardActionAt,
+  lastFailure) and the page renders one status line: green last-event-ago,
+  yellow connected-but-idle, grey disabled/not-started, plus the last failure
+  with its source and text
+- fetchWithRetry retries network-ish failures once after 300 ms (ECONNRESET,
+  ETIMEDOUT, fetch failed); business errors are never replayed
+- notify/attachment/wake/ws-start failures are all recorded for that status line
+- docs: log rotation, link health and the retry policy in both READMEs
 
-- longest-prefix match over known titles, so a title containing spaces works
-  and '前端日报' is not stolen by '日报'
-- exact -> startsWith -> includes; multiple hits list the candidates instead of
-  guessing, no hit suggests 列表, an empty body asks for the command
-- dormant targets still go through resume (with their model)
-
-docs: also filled two gaps that had zero coverage (帮助 command, 5 MB log
-rotation) and reordered the multi-task section to match the help text.
-
-tests: 256
+tests: 262

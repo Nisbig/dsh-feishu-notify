@@ -200,6 +200,27 @@ The session receives something like:
 | Required scope | **Read message resources** (`im:resource`); a missing scope is reported back, never swallowed |
 | Whitelist | Same as text commands; **attachments skip the "prefix required" rule** (an image has nowhere to put it) |
 
+### Logs and link health
+
+`notify.log` **rotates at 5 MB**: the current file is renamed to `notify.log.1` (one historical file) and a
+fresh one starts. The page's log panel reads the last 300 lines from memory, so rotation never blanks it.
+
+Under the inbound settings the page shows one status line:
+
+| Shows | Meaning |
+|---|---|
+| 🟢 最近收到消息：3 分钟前 | The long connection is alive and actually receiving events |
+| 🟡 长连接已发起，但还没收到过消息 | Connected but idle — send a message from Feishu to confirm |
+| ⚪ 接收已关闭（只发通知） | `inbound.enabled: false` |
+| ⚪ 长连接未启动（检查 SDK 是否安装） | Usually `@larksuiteoapi/node-sdk` is missing |
+| ⚠️ 最近一次失败（5 分钟前）：… | The last real error, with its source and message |
+
+Previously the log only said "connection started", so a dead link looked identical to a live one. The status is
+driven by **when an event last arrived**.
+
+Sends **retry once** after 300 ms, but only for network-ish failures (`ECONNRESET`, `ETIMEDOUT`, `fetch failed`);
+"no permission" or "bad argument" errors are never replayed.
+
 ### Approve from Feishu
 
 Off by default. When enabled, an approval request becomes a card:

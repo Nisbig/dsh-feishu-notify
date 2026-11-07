@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.18.0] — 2026-11-07
+
+可靠性三件套：链路看得见、发送会重试、失败摆在页面上。
+
+### Added
+
+- **链路健康**：`/api/state` 增加 `health`，页面在「接收指令」下显示一行状态：
+  - 🟢 最近收到消息：3 分钟前（长连接真的在收事件）
+  - 🟡 长连接已发起，但还没收到过消息
+  - ⚪ 接收已关闭 / 长连接未启动（提示可能是 SDK 没装）
+  - ⚠️ 最近一次失败（时间 + 来源 + 原文）
+  以往只有「已发起连接」一条日志，断了、没连上都看不出来。
+- **发送重试**：`fetchWithRetry` 对网络类错误重试一次（300ms），
+  业务错误（权限、参数）不重放。接在 `deliver` / `sendRaw` 上。
+- **失败归集**：通知发送、附件下载/保存、会话唤醒、长连接启动的失败都会记进
+  `health.lastFailure`，页面直接显示，不用翻日志。
+
+### Tests
+
+- 262 tests (was 256)：初始健康状态、收到消息后记录时间、失败上报、
+  网络错误重试成功、业务错误不重试、`sendRaw` 抖动后仍发出。
+
 ## [0.17.0] — 2026-11-07
 
 按标题投递：`@前端日报 帮我看下`，不用先发「列表」要编号。
