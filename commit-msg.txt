@@ -1,15 +1,11 @@
-feat: accept images and files from Feishu (0.16.0)
+fix: name attachment files after their real Content-Type (0.16.1)
 
-Inbound only understood text, so anything else was silently dropped. Now:
+Feishu re-encodes images, so the bytes were JPEG while the fallback name said
+.png (no original filename for image messages). Tools that sniff the magic
+bytes refused to open the file.
 
-- image/file/audio/media messages are downloaded via
-  /im/v1/messages/{id}/resources/{key} into ~/.dsh/dsh-feishu-notify.inbox/
-- the session receives a normal message with the local path and size
-- file names keep their original form (sanitised, timestamped); 50 MB cap
-- rich-text (post) messages have their text segments joined instead of lost
-- download failures surface Feishu's code/msg, including the im:resource hint
+Derive the extension from the response Content-Type instead
+(jpeg/png/webp/gif/bmp/pdf/zip/txt/csv/json, else bin); keep the original name
+when it already carries an extension.
 
-Attachments skip the prefix rule (nothing to type a prefix into) but still
-obey the whitelist.
-
-tests: 249
+tests: 251

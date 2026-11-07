@@ -191,3 +191,40 @@ test('下载失败：把飞书的错误带回来，不静默', async () => {
     home.restore()
   }
 })
+test('图片按 Content-Type 定扩展名：JPEG 存成 .jpg（不是 .png）', async () => {
+  const home = withTempHome()
+  const original = globalThis.fetch
+  globalThis.fetch = async (url) => {
+    const target = String(url)
+    if (target.includes('tenant_access_token')) return { json: async () => ({ code: 0, tenant_access_token: 'tok', expire: 7200 }) }
+    if (target.includes('/resources/')) {
+      const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])
+      return {
+        headers: { get: () => 'image/jpeg' },
+        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+      }
+    }
+    return { json: async () => ({ code: 0, data: { message_id: 'om' } }) }
+  }
+  try {
+    const { callback } = mount()
+    const res = await post(callback, imageEvent())
+    assert.ok(res.json().path.endsWith('.jpg'), `JPEG 应当存成 .jpg，实际 ${res.json().path}`)
+  } finally {
+    globalThis.fetch = original
+    home.restore()
+  }
+})
+
+test('图片按 Content-Type 定扩展名：PNG 仍是 .png', async () => {
+  const home = withTempHome()
+  const feishu = mockFeishu({ binary: Buffer.from([0x89, 0x50, 0x4e, 0x47]) })
+  try {
+    const { callback } = mount()
+    const res = await post(callback, imageEvent())
+    assert.ok(res.json().path.endsWith('.png'), `PNG 应当存成 .png，实际 ${res.json().path}`)
+  } finally {
+    feishu.restore()
+    home.restore()
+  }
+})

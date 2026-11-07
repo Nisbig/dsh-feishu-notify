@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.16.1] — 2026-11-07
+
+图片存成 `.png`，实际却是 JPEG —— 扩展名和真实格式对不上，读图工具直接拒读。
+
+### Fixed
+
+- 飞书会把图片**重新编码成 JPEG** 再返回，之前没有原名时兜底写死 `.png`，
+  于是日志和提示里给出的路径是 `xxx.png` 而内容是 JPEG。
+- 现在按响应的 `Content-Type` 决定扩展名（jpeg/png/webp/gif/bmp/pdf/zip/txt/csv/json，
+  其余按 `bin`），有原名且带扩展名时仍保留原名。
+
+### Tests
+
+- 251 tests (was 249)：JPEG 存成 `.jpg`、PNG 仍是 `.png`。
+
 ## [0.16.0] — 2026-11-07
 
 飞书里发图片 / 文件，也能交给会话了。
