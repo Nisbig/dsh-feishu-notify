@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseRoute, formatSessionList, resolveRoute, createSessionRoster } from '../lib/session-router.js'
+import { parseRoute, formatSessionList, formatHelp, resolveRoute, createSessionRoster } from '../lib/session-router.js'
 
 test('解析：列表命令与「编号 + 内容」', () => {
   assert.deepEqual(parseRoute('列表'), { kind: 'list' })
@@ -57,4 +57,24 @@ test('清单快照：10 分钟有效，过期后必须重新发「列表」', ()
   assert.equal(roster.pick(1).id, 'c', '重新发清单就换了新顺序')
   roster.clear()
   assert.equal(roster.current(), undefined)
+})
+test('解析：帮助命令', () => {
+  for (const text of ['帮助', 'help', '/help', '?', '？', '用法', '说明']) {
+    assert.deepEqual(parseRoute(text), { kind: 'help' }, text)
+  }
+  assert.deepEqual(parseRoute(' HELP '), { kind: 'help' })
+})
+
+test('帮助文案：把四件事都讲清楚', () => {
+  const text = formatHelp({ maxPerMinute: 6, prefix: '#dsh' })
+  assert.match(text, /列表/)
+  assert.match(text, /编号/)
+  assert.match(text, /允许/)
+  assert.match(text, /自定义回答/)
+  assert.match(text, /#dsh 列表/)
+  assert.match(text, /每分钟最多 6 条/)
+
+  const bare = formatHelp({})
+  assert.doesNotMatch(bare, /限流/, '未配置限流就不提')
+  assert.doesNotMatch(bare, /前缀/)
 })

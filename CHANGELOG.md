@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.15.0] — 2026-11-07
+
+两件事：飞书里能问「帮助」，日志不再无限长大。
+
+### Added
+
+- **「帮助」命令**：飞书里发 `帮助`（也认 `help` / `?` / `？` / `用法` / `说明`）
+  就回一份照着能用的说明——发指令、列表编号、审批按钮、问答单选多选、限流提示。
+  不用再靠记。
+- **日志滚动**：`notify.log` 超过 **5 MB** 自动改名为 `notify.log.1`（只保留一份历史），
+  新文件从空开始。以前是只增不减，跑久了会一直吃磁盘。
+
+### Changed
+
+- 日志写入改走 `lib/logfile.js` 的 `appendLogLine()`；写失败仍然静默忽略，不影响通知。
+
+### Tests
+
+- 243 tests (was 236)：帮助解析与文案、帮助路由回执、日志滚动（正常追加 / 超限滚动 /
+  只留一份 / 空路径与不可写目录）。
+
 ## [0.14.4] — 2026-11-06
 
 唤醒休眠会话后一跑就报 `prompt variable "{{model}}" has no value`。

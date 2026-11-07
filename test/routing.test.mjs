@@ -134,3 +134,18 @@ test('路由：普通文本仍走默认会话（不受路由影响）', async ()
     feishu.restore()
   }
 })
+test('路由：发「帮助」回一份用法说明', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mount()
+    const res = await post(callback, textEvent('帮助'))
+    assert.equal(res.json().helped, true)
+    await waitFor(() => feishu.sent.length >= 1, '帮助回执')
+    const text = String(feishu.sent[0].body.content)
+    assert.match(text, /列表/)
+    assert.match(text, /允许/)
+    assert.match(text, /帮助/)
+  } finally {
+    feishu.restore()
+  }
+})

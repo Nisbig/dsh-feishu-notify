@@ -1,0 +1,9 @@
+feat: help command and log rotation (0.15.0)
+
+- 'help' (also help / ? / 用法 / 说明) replies with a usage cheat sheet:
+  plain messages, 列表 + numbered replies, approval buttons, question options,
+  and the current rate limit
+- notify.log now rotates at 5 MB into notify.log.1 (single historical file)
+  through lib/logfile.js instead of an unbounded appendFileSync
+
+tests: 243
