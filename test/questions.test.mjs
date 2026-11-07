@@ -125,3 +125,32 @@ test('结果卡片：显示选中项或自定义回答', () => {
   const custom = questionResultCard({ pending: { question: '走哪条？' }, answer: { selected: [], custom: '蓝绿部署' } })
   assert.match(custom.elements[0].text.content, /蓝绿部署/)
 })
+test('多选题卡片：用原生多选 + 提交按钮', () => {
+  const card = questionCard({
+    pending: {
+      id: 'q9',
+      question: '选几个水果',
+      options: [{ label: '苹果' }, { label: '葡萄', description: '紫的' }, { label: '西瓜' }],
+      multiSelect: true,
+    },
+    timeoutMs: 60_000,
+  })
+  const form = card.card.elements.find((item) => item.tag === 'form')
+  assert.ok(form, '多选应当用 form')
+  const select = form.elements.find((item) => item.tag === 'multi_select_static')
+  assert.ok(select, '应当有 multi_select_static')
+  assert.equal(select.name, 'choice')
+  assert.deepEqual(select.options.map((item) => item.value), ['苹果', '葡萄', '西瓜'])
+  const submit = form.elements.find((item) => item.tag === 'button')
+  assert.equal(submit.form_action_type, 'submit')
+  assert.deepEqual(submit.value, { kind: 'question-submit', id: 'q9' })
+  // 编号文本仍然保留，作为文字回复的退路
+  assert.match(JSON.stringify(card), /1\..*苹果/)
+})
+
+test('单选题（选项 > 5）：也用表单，而不是一堆按钮', () => {
+  const options = Array.from({ length: 7 }, (_, index) => ({ label: `选项${index + 1}` }))
+  const card = questionCard({ pending: { id: 'q10', question: '选一个', options, multiSelect: false }, timeoutMs: 60_000 })
+  assert.ok(card.card.elements.some((item) => item.tag === 'form'))
+  assert.equal(card.card.elements.some((item) => item.tag === 'action'), false, '不该再出按钮行')
+})

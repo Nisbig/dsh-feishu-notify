@@ -4,6 +4,28 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.19.0] — 2026-11-08
+
+多选题不用再记编号：飞书原生多选下拉 + 提交按钮。
+
+### Changed
+
+- 多选题（以及选项 > 5 的单选）卡片从「编号清单」改成 **`multi_select_static` + 提交按钮**，
+  选完点「提交」即可，不用回复 `1 3`。
+- 编号清单和文字回复**仍然保留**，作为退路（卡片底部提示同时说明两种方式）。
+- 自检接口支持 `?multi=1` 发多选测试卡；配置页多了「发一张多选测试卡」按钮。
+
+### Notes
+
+- 飞书表单提交的选中项可能在 `action.form_value.choice`（或旧版字段），两种都认；
+  提交时会把这部分原始载荷记进日志，便于现场排错。
+- 空提交不会消费掉问题：回「先选一个再提交」，问题仍在等你。
+
+### Tests
+
+- 267 tests (was 262)：多选卡片结构、选项 > 5 也走表单、表单提交返回多项、
+  空提交不消费、自检多选往返。
+
 ## [0.18.0] — 2026-11-07
 
 可靠性三件套：链路看得见、发送会重试、失败摆在页面上。

@@ -260,3 +260,79 @@ test('双通道：飞书先答 → 返回飞书答案，并把答案同步回宿
     feishu.restore()
   }
 })
+test('问答：多选表单提交后返回多个选中项', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, questionHandler } = mount('cli_q_form')
+    const answerPromise = questionHandler(questionRequest({ id: 'qf1', multiSelect: true }), () => Promise.resolve({ answers: [] }))
+    await waitFor(() => feishu.sent.length === 1, '问答卡片')
+
+    const card = JSON.parse(feishu.sent[0].body.content)
+    const form = card.elements.find((item) => item.tag === 'form')
+    assert.ok(form, '多选卡片应当有 form')
+
+    const res = await postCallback(callback, {
+      schema: '2.0',
+      header: { event_type: 'card.action.trigger', token: 'tok' },
+      event: {
+        operator: { open_id: 'ou_me' },
+        action: { name: 'submit', value: { kind: 'question-submit', id: 'qf1' }, form_value: { choice: ['staging', 'canary'] } },
+      },
+    })
+    const payload = res.json()
+    assert.equal(payload.toast.type, 'success')
+    assert.deepEqual(await answerPromise, { answers: [{ id: 'qf1', selected: ['staging', 'canary'] }] })
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('问答：表单没选就提交 → 提示先选', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, questionHandler } = mount('cli_q_form_empty')
+    const answerPromise = questionHandler(questionRequest({ id: 'qf2', multiSelect: true }), () => Promise.resolve({ answers: [] }))
+    await waitFor(() => feishu.sent.length === 1, '问答卡片')
+
+    const res = await postCallback(callback, {
+      schema: '2.0',
+      header: { event_type: 'card.action.trigger', token: 'tok' },
+      event: { operator: { open_id: 'ou_me' }, action: { value: { kind: 'question-submit', id: 'qf2' }, form_value: {} } },
+    })
+    assert.equal(res.json().toast.type, 'error')
+    await postCallback(callback, textEvent('2'))
+    assert.deepEqual(await answerPromise, { answers: [{ id: 'qf2', selected: ['prod'] }] }, '空提交不该消费掉问题')
+  } finally {
+    feishu.restore()
+  }
+})
+test('问答自检：?multi=1 发多选表单卡，提交后回显多个选项', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { page, callback } = mount('cli_q_selftest_multi')
+    const pageRes = fakeResponse()
+    await page.handler(fakeRequest({ url: PREFIX }), pageRes)
+    const token = pageRes.state.body.match(/name="feishu-notify-token" content="([^"]+)"/)[1]
+
+    const res = fakeResponse()
+    const pendingResponse = Promise.resolve(
+      page.handler(fakeRequest({ method: 'POST', url: `${PREFIX}/api/question-test?multi=1`, headers: { 'x-feishu-notify-token': token }, body: {} }), res),
+    )
+    await waitFor(() => feishu.sent.length === 1, '自检多选卡片')
+    const card = JSON.parse(feishu.sent[0].body.content)
+    const form = card.elements.find((item) => item.tag === 'form')
+    assert.ok(form, '自检卡应当是多选表单')
+    const id = form.elements.find((item) => item.tag === 'button').value.id
+
+    await postCallback(callback, {
+      schema: '2.0',
+      header: { event_type: 'card.action.trigger', token: 'tok' },
+      event: { operator: { open_id: 'ou_me' }, action: { value: { kind: 'question-submit', id }, form_value: { choice: ['选项 A', '选项 C'] } } },
+    })
+    await pendingResponse
+    assert.equal(res.state.status, 200)
+    assert.equal(res.json().outcome, '选项 A、选项 C')
+  } finally {
+    feishu.restore()
+  }
+})

@@ -1,15 +1,13 @@
-feat: make link health visible, retry transient sends, surface failures (0.18.0)
+feat: native multi-select form for multi-answer questions (0.19.0)
 
-The log only said 'connection started', so a dead WebSocket looked exactly like a
-live one, and a failed send was simply lost.
+Multi-select used to be a numbered list you had to answer with '1 3'. The card
+now renders a multi_select_static dropdown plus a submit button; the numbered
+list stays as a text fallback and the hint mentions both.
 
-- /api/state gains `health` (wsStartedAt, lastInboundAt, lastCardActionAt,
-  lastFailure) and the page renders one status line: green last-event-ago,
-  yellow connected-but-idle, grey disabled/not-started, plus the last failure
-  with its source and text
-- fetchWithRetry retries network-ish failures once after 300 ms (ECONNRESET,
-  ETIMEDOUT, fetch failed); business errors are never replayed
-- notify/attachment/wake/ws-start failures are all recorded for that status line
-- docs: log rotation, link health and the retry policy in both READMEs
+- form submit values are read from action.form_value.choice (with older field
+  fallbacks) and the raw payload is logged for field-side debugging
+- an empty submit replies 'pick one first' and leaves the question pending
+- /api/question-test?multi=1 sends a multi-select self-test card, and the page
+  gains a matching button
 
-tests: 262
+tests: 267
