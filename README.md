@@ -176,6 +176,30 @@ The bot replies with **non-archived** sessions, running ones first:
 > model-generated session titles. Archived sessions are excluded using
 > `archivedSessionIds` from `~/.dsh/storages/workspace.json`.
 
+### Send an image or a file to a session
+
+Drop an image or file into the Feishu chat; the plugin downloads it locally and hands the **path** to the session:
+
+```
+📎 已收到一张图片并交给会话
+```
+
+The session receives something like:
+
+```
+用户从飞书发来一张图片（86 KB），已保存到：C:\Users\you\.dsh\dsh-feishu-notify.inbox\2026-11-07T10-40-12-000Z-abc.png
+需要的话用工具打开或分析它。
+```
+
+| Item | Notes |
+|---|---|
+| Saved under | `~/.dsh/dsh-feishu-notify.inbox/` — never inside your project |
+| File name | timestamp + original name, sanitised; falls back to an extension when unnamed |
+| Size cap | 50 MB, larger is rejected with a reply |
+| Rich text (`post`) | Its text segments are joined into a normal command, not treated as an attachment |
+| Required scope | **Read message resources** (`im:resource`); a missing scope is reported back, never swallowed |
+| Whitelist | Same as text commands; **attachments skip the "prefix required" rule** (an image has nowhere to put it) |
+
 ### Approve from Feishu
 
 Off by default. When enabled, an approval request becomes a card:

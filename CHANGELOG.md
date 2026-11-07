@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.16.0] — 2026-11-07
+
+飞书里发图片 / 文件，也能交给会话了。
+
+### Added
+
+- **附件接收**：图片、文件（以及语音/视频消息）会下载到
+  `~/.dsh/dsh-feishu-notify.inbox/`，然后把**本地路径**作为一条消息交给会话，
+  例如「用户从飞书发来一张图片（86 KB），已保存到：…」。
+- 文件名带时间戳 + 原名（危险字符替换），没有原名时用扩展名兜底；上限 50 MB。
+- 富文本（`post`）消息会把文字段拼成普通指令，不再被当成空消息丢弃。
+- 下载失败会把飞书的 `code` / `msg` 原样带回：缺 `im:resource` 权限时明确提示
+  「应用缺少「获取消息中的资源」权限」，不会静默失败。
+
+### Notes
+
+- 附件**不受「必须带前缀」限制**（图片没地方写前缀），但仍受白名单约束。
+- 落盘目录在 `~/.dsh` 下，不会往你的项目里丢文件。
+
+### Tests
+
+- 249 tests (was 243)：图片/文件/富文本解析、下载落盘与路径透传、
+  文件名保留、下载失败（缺权限）。
+
 ## [0.15.0] — 2026-11-07
 
 两件事：飞书里能问「帮助」，日志不再无限长大。

@@ -1,9 +1,15 @@
-feat: help command and log rotation (0.15.0)
+feat: accept images and files from Feishu (0.16.0)
 
-- 'help' (also help / ? / 用法 / 说明) replies with a usage cheat sheet:
-  plain messages, 列表 + numbered replies, approval buttons, question options,
-  and the current rate limit
-- notify.log now rotates at 5 MB into notify.log.1 (single historical file)
-  through lib/logfile.js instead of an unbounded appendFileSync
+Inbound only understood text, so anything else was silently dropped. Now:
 
-tests: 243
+- image/file/audio/media messages are downloaded via
+  /im/v1/messages/{id}/resources/{key} into ~/.dsh/dsh-feishu-notify.inbox/
+- the session receives a normal message with the local path and size
+- file names keep their original form (sanitised, timestamped); 50 MB cap
+- rich-text (post) messages have their text segments joined instead of lost
+- download failures surface Feishu's code/msg, including the im:resource hint
+
+Attachments skip the prefix rule (nothing to type a prefix into) but still
+obey the whitelist.
+
+tests: 249
