@@ -149,3 +149,64 @@ test('路由：发「帮助」回一份用法说明', async () => {
     feishu.restore()
   }
 })
+/** 给假会话配上标题，@ 路由用得上。 */
+function mountWithTitles(titles) {
+  const inbox = { a: [], b: [] }
+  const agents = [
+    { id: 'session-aaaa1111', status: 'running', session: { id: 'session-aaaa1111' }, followup: (m) => inbox.a.push(m.content[0].text) },
+    { id: 'session-bbbb2222', status: 'running', session: { id: 'session-bbbb2222' }, followup: (m) => inbox.b.push(m.content[0].text) },
+  ]
+  const webServer = fakeWebServer()
+  const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
+  const mounted = fakeCtx({
+    roots: agents, webServer, entry,
+    extraServices: { sessionProjections: { snapshot: (session) => ({ values: { title: { title: titles[session?.id] ?? '' } } }) } },
+  })
+  apply(mounted.ctx, {
+    channels: { feishu: { enabled: true, useAppBot: true, appId: 'cli_at', appSecret: 'sec', receiveChatIds: ['oc_dm'] } },
+    inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
+  })
+  const callback = webServer.routes.find((item) => item.path === CALLBACK)
+  return { callback, inbox }
+}
+
+test('@ 路由：按标题直接投递，不用先发「列表」', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mountWithTitles({ 'session-aaaa1111': '前端日报', 'session-bbbb2222': '排查压缩问题' })
+    const res = await post(callback, textEvent('@排查压缩问题 帮我看看日志'))
+    assert.equal(res.json().routed, true)
+    assert.equal(res.json().session, 'session-bbbb2222')
+    assert.deepEqual(inbox.b, ['帮我看看日志'])
+    assert.deepEqual(inbox.a, [])
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('@ 路由：标题不存在时回候选提示，不投递', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mountWithTitles({ 'session-aaaa1111': '前端日报' })
+    const res = await post(callback, textEvent('@不存在的会话 干活'))
+    assert.equal(res.json().routed, false)
+    assert.equal(res.json().reason, 'no-title-match')
+    assert.deepEqual(inbox.a, [])
+    await waitFor(() => feishu.sent.length >= 1, '提示')
+    assert.match(String(feishu.sent[0].body.content), /没找到/)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('@ 路由：只 @ 了标题没写内容 → 提示补内容', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mountWithTitles({ 'session-aaaa1111': '前端日报' })
+    const res = await post(callback, textEvent('@前端日报'))
+    assert.equal(res.json().routed, false)
+    assert.equal(res.json().reason, 'empty-body')
+  } finally {
+    feishu.restore()
+  }
+})

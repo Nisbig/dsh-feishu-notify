@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseRoute, formatSessionList, formatHelp, resolveRoute, createSessionRoster } from '../lib/session-router.js'
+import { parseRoute, parseAtCommand, matchByLabel, formatSessionList, formatHelp, resolveRoute, createSessionRoster } from '../lib/session-router.js'
 
 test('解析：列表命令与「编号 + 内容」', () => {
   assert.deepEqual(parseRoute('列表'), { kind: 'list' })
@@ -77,4 +77,31 @@ test('帮助文案：把四件事都讲清楚', () => {
   const bare = formatHelp({})
   assert.doesNotMatch(bare, /限流/, '未配置限流就不提')
   assert.doesNotMatch(bare, /前缀/)
+})
+test('@ 路由：按标题最长匹配，标题里带空格也认', () => {
+  const labels = ['日报', '前端日报', '排查自动压缩失效问题']
+  assert.deepEqual(parseAtCommand('@前端日报 帮我看下', labels), { label: '前端日报', text: '帮我看下', matched: true })
+  assert.deepEqual(parseAtCommand('@日报 出今天的', labels), { label: '日报', text: '出今天的', matched: true })
+  assert.deepEqual(parseAtCommand('@排查自动压缩失效问题 继续', labels).label, '排查自动压缩失效问题')
+  assert.equal(parseAtCommand('@日报', labels).text, '')
+  // 不认识的标题也算 @ 路由，由调用方回候选
+  assert.equal(parseAtCommand('@没这个 干活', labels).matched, false)
+  assert.equal(parseAtCommand('@没这个 干活', labels).label, '没这个')
+  // 不是 @ 开头
+  assert.equal(parseAtCommand('2 干活', labels), undefined)
+  assert.equal(parseAtCommand('@ 有空', labels), undefined)
+  assert.equal(parseAtCommand('', labels), undefined)
+})
+
+test('@ 路由：标题匹配精确 → 前缀 → 包含', () => {
+  const sessions = [
+    { id: 'a', label: '前端日报' },
+    { id: 'b', label: '日报归档' },
+    { id: 'c', label: '' },
+  ]
+  assert.deepEqual(matchByLabel(sessions, '前端日报').map((x) => x.id), ['a'])
+  assert.deepEqual(matchByLabel(sessions, '前端').map((x) => x.id), ['a'])
+  assert.deepEqual(matchByLabel(sessions, '日报').map((x) => x.id).sort(), ['a', 'b'])
+  assert.deepEqual(matchByLabel(sessions, '不存在'), [])
+  assert.deepEqual(matchByLabel(sessions, ''), [])
 })

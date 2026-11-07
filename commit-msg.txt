@@ -1,11 +1,16 @@
-fix: name attachment files after their real Content-Type (0.16.1)
+feat: address a session by title with @name (0.17.0)
 
-Feishu re-encodes images, so the bytes were JPEG while the fallback name said
-.png (no original filename for image messages). Tools that sniff the magic
-bytes refused to open the file.
+Two-step (list then number) was clunky and the numbers expire. Now:
 
-Derive the extension from the response Content-Type instead
-(jpeg/png/webp/gif/bmp/pdf/zip/txt/csv/json, else bin); keep the original name
-when it already carries an extension.
+  @前端日报 帮我看下构建日志
 
-tests: 251
+- longest-prefix match over known titles, so a title containing spaces works
+  and '前端日报' is not stolen by '日报'
+- exact -> startsWith -> includes; multiple hits list the candidates instead of
+  guessing, no hit suggests 列表, an empty body asks for the command
+- dormant targets still go through resume (with their model)
+
+docs: also filled two gaps that had zero coverage (帮助 command, 5 MB log
+rotation) and reordered the multi-task section to match the help text.
+
+tests: 256
