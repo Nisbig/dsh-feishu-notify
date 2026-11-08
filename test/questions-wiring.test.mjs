@@ -355,3 +355,25 @@ test('问答复底：认不出 kind 的表单提交，按唯一待答问题处�
     feishu.restore()
   }
 })
+test('真实载荷形状：只有 name 与 form_value，也能认准问题', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, questionHandler } = mount('cli_q_real_form')
+    const answerPromise = questionHandler(questionRequest({ id: 'qreal', multiSelect: true }), () => Promise.resolve({ answers: [] }))
+    await waitFor(() => feishu.sent.length === 1, '问答卡片')
+
+    // 飞书真实提交的样子（实测）：没有 value，只有 name + form_value
+    const res = await postCallback(callback, {
+      schema: '2.0',
+      header: { event_type: 'card.action.trigger', token: 'tok' },
+      event: {
+        operator: { open_id: 'ou_me' },
+        action: { tag: 'button', timezone: 'Asia/Shanghai', name: 'submit:qreal', form_value: { 'choice:qreal': ['staging', 'prod'] } },
+      },
+    })
+    assert.equal(res.json().toast.type, 'success')
+    assert.deepEqual(await answerPromise, { answers: [{ id: 'qreal', selected: ['staging', 'prod'] }] })
+  } finally {
+    feishu.restore()
+  }
+})

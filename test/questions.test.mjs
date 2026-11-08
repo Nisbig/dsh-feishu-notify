@@ -139,7 +139,7 @@ test('多选题卡片：用原生多选 + 提交按钮', () => {
   assert.ok(form, '多选应当用 form')
   const select = form.elements.find((item) => item.tag === 'multi_select_static')
   assert.ok(select, '应当有 multi_select_static')
-  assert.equal(select.name, 'choice')
+  assert.equal(select.name, 'choice:q9', '字段名带问题 id，提交时才能认准')
   assert.deepEqual(select.options.map((item) => item.value), ['苹果', '葡萄', '西瓜'])
   const submit = form.elements.find((item) => item.tag === 'button')
   assert.equal(submit.form_action_type, 'submit')

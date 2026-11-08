@@ -1,11 +1,14 @@
-fix: accept Feishu form submits whose payload carries no kind (0.20.2)
+fix: key the form submit by field name, not the button value (0.20.3)
 
-Real clicks arrived but were answered with '未知操作': the form submit payload does
-not put our button value where the code looked. Now the raw action payload is
-logged (so the real shape can be pinned down) and, when kind is missing, a
-submission is matched against the single pending question.
+Verified against real Feishu: a form submit carries no button value at all, only
+{"tag":"button","name":"submit","form_value":{"choice":[...]}} - so value.kind
+was always empty and every click landed on 'unknown action'.
 
-Also: register() accepts a per-entry timeoutMs and /api/question-test takes
-?timeout= so a self-test can stay open longer than 60 s while debugging.
+The question id now lives in the field names (choice:<id>, submit:<id>) and is
+recovered from action.name or the form_value keys, so several pending questions
+can no longer be confused. The single-pending heuristic stays as a last resort,
+and the raw payload is logged on every click.
 
-tests: 277
+Verified live: select A+B, submit -> {"ok":true,"outcome":"选项 A、选项 B"}.
+
+tests: 278
