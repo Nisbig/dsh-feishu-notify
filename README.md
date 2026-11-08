@@ -138,9 +138,22 @@ The catalogue lives in `~/.dsh/dsh-feishu-notify.chats.json` (chat id, name and 
 
 ### Multi-task: hand a command to a specific session
 
-When several sessions are open in DSH, a plain message goes to the default one. To pick another, two steps:
+When several sessions are open in DSH, a plain message goes to the default one. Three ways to pick another:
 
-**① Send `列表` (list) to get numbers**
+**① By title (easiest)**
+
+```
+@前端日报 帮我跑测试
+```
+
+The title is matched by longest prefix over known titles, so a title containing spaces works and `前端日报`
+is not stolen by `日报`; order is exact → startsWith → includes.
+
+- No match → "no session named …" plus a hint to send `列表`
+- Several matches → the candidates are listed, you refine it; **it never guesses**
+- Don't want to remember titles → `@最近 内容` (also `@上一个` / `@上次` / `@last`) goes to whatever received last
+
+**② Send `列表` (list) to get numbers**
 
 ```
 列表
@@ -156,7 +169,7 @@ The bot replies with **non-archived** sessions, running ones first:
 例：`2 帮我看下构建日志`
 ```
 
-**② Reply with the number**
+**③ Reply with the number**
 
 ```
 2 帮我看下构建日志

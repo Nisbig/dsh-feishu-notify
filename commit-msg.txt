@@ -1,0 +1,8 @@
+feat: @最近 alias for the session that received last (0.20.1)
+
+Remembering session titles is friction, so @最近 (also @上一个, @上次, @刚才, @last,
+@recent) targets whatever last actually received a command; with no history it
+falls back to the most recently active session. A real session literally named
+最近 still wins, since titles are matched first.
+
+tests: 276

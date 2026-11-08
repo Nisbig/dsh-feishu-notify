@@ -210,3 +210,32 @@ test('@ 路由：只 @ 了标题没写内容 → 提示补内容', async () => {
     feishu.restore()
   }
 })
+test('@最近 别名：指向上次投递过的会话', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mountWithTitles({ 'session-aaaa1111': '前端日报', 'session-bbbb2222': '排查压缩问题' })
+    // 先按标题投给第二个
+    await post(callback, textEvent('@排查压缩问题 第一条'))
+    assert.deepEqual(inbox.b, ['第一条'])
+
+    // 再用 @最近，应当还去第二个
+    const res = await post(callback, textEvent('@最近 第二条'))
+    assert.equal(res.json().routed, true)
+    assert.equal(res.json().session, 'session-bbbb2222')
+    assert.deepEqual(inbox.b, ['第一条', '第二条'])
+    assert.deepEqual(inbox.a, [])
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('@最近 没内容时提示补内容', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mountWithTitles({ 'session-aaaa1111': '前端日报' })
+    const res = await post(callback, textEvent('@最近'))
+    assert.equal(res.json().reason, 'empty-body')
+  } finally {
+    feishu.restore()
+  }
+})

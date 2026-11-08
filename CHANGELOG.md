@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.20.1] — 2026-11-08
+
+不想记标题时的退路：`@最近`。
+
+### 变更
+
+- **`@最近` 别名**：`@最近 内容`（也认 `@上一个` / `@上次` / `@刚才` / `@last` / `@recent`）指向
+  **上次真的投递过指令的会话**；还没有历史时退回最近活跃的会话。
+  如果真有一个会话就叫「最近」，标题优先，别名不会抢。
+
 ## [0.20.0] — 2026-11-08
 
 文件回传：生成的 docx / 截图可以推到你飞书了；外加一键打包。

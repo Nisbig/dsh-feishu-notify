@@ -1,6 +1,6 @@
 {
   "name": "dsh-feishu-notify",
-  "version": "0.20.0",
+  "version": "0.20.1",
   "description": "Push DSH turn-completion and needs-your-input notifications to Feishu, WeCom, DingTalk, Slack, Discord, Telegram, email or any webhook — pick the group or DM in a built-in web settings page, choose push-only or two-way (long connection / URL callback), and full or trimmed content.",
   "type": "module",
   "main": "lib/index.js",

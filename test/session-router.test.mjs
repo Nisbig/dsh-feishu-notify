@@ -105,3 +105,15 @@ test('@ 路由：标题匹配精确 → 前缀 → 包含', () => {
   assert.deepEqual(matchByLabel(sessions, '不存在'), [])
   assert.deepEqual(matchByLabel(sessions, ''), [])
 })
+test('@最近 / last 被识别成别名，而不是标题', () => {
+  for (const word of ['最近', '上一个', '上次', 'last', 'RECENT']) {
+    const parsed = parseAtCommand(`@${word} 干活`, ['前端日报'])
+    assert.equal(parsed.alias, 'recent', word)
+    assert.equal(parsed.text, '干活')
+    assert.equal(parsed.matched, true)
+  }
+  // 真有一个叫「最近」的会话时，标题优先
+  const named = parseAtCommand('@最近 干活', ['最近'])
+  assert.equal(named.alias, undefined)
+  assert.equal(named.label, '最近')
+})
