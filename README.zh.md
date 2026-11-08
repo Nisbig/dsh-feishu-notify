@@ -245,6 +245,46 @@ DSH 里同时开着一堆会话时，飞书里发一句话默认只交给「当�
 | 需要的权限 | **获取消息中的资源**（`im:resource`）；缺权限时会回复「应用缺少…权限」，不会静默失败 |
 | 白名单 | 与文字指令同一套；**附件不受「必须带前缀」限制**（图片没地方写前缀） |
 
+### 把文件发到飞书（DSH → 飞书）
+
+反方向也通了：生成 docx / 截图 / 报告后，用一条命令推到你飞书。
+
+```bash
+# 发给最近聊过的那个会话（最省事）
+node scripts/send-file.mjs 报告.docx --to-last
+
+# 带一句说明
+node scripts/send-file.mjs 截图.png --to-last --text "这是今天的报表"
+
+# 指定会话（可重复 --to）
+node scripts/send-file.mjs 报告.docx --to oc_xxxxxxxx
+
+# 只检查配置与文件，不真的发
+node scripts/send-file.mjs 报告.docx --to-last --dry
+```
+
+也可以 `npm run send-file -- 报告.docx --to-last`。
+
+| 项 | 说明 |
+|---|---|
+| 发什么 | `.png/.jpg/.jpeg/.webp/.gif/.bmp/.ico` 走**图片消息**（飞书里直接预览），其余走**文件消息** |
+| 大小 | 上限 30 MB（飞书单文件限制） |
+| 顺序 | 先发说明文字，再发文件；文字失败不影响文件 |
+| 会话 | `--to` > `--to-last` > `.env` 里的 `DSH_NOTIFY_FEISHU_RECEIVE_CHATS` |
+| 需要的权限 | 与下载同一个 **`im:resource`**（上传接口也用它） |
+| 配置来源 | 与插件一致：环境变量 → `~/.dsh/dsh-feishu-notify.env` → `~/.dsh/.env` → `<cwd>/.env` |
+
+> 会话可以直接调用它：你说「把这个报告发我飞书」，它会自己跑这条命令。
+
+### 打包发布
+
+```bash
+npm run dist
+```
+
+一次产出 `dist/` 下三件套：`dsh-feishu-notify-<版本>.tgz`（`dsh plugin add` 用）、
+`<版本>-source.zip`（不想用 git 的人）、`SHA256SUMS.txt`（校验和）。
+
 ### 在飞书里直接批准
 
 默认关闭。打开后，DSH 需要你授权的工具调用会变成一张飞书卡片：

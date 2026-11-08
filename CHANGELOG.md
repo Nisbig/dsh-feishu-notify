@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.20.0] — 2026-11-08
+
+文件回传：生成的 docx / 截图可以推到你飞书了；外加一键打包。
+
+### Added
+
+- **`scripts/send-file.mjs`（`npm run send-file`）**：把本地文件发到飞书。
+  - `.png/.jpg/.jpeg/.webp/.gif/.bmp/.ico` 走图片消息（预览），其余走文件消息；
+  - 先发说明文字再发文件；30 MB 上限；
+  - 目标会话优先级 `--to` > `--to-last` > `env`；
+  - `--dry` 只检查不发送。
+- `lib/upload.js`：`uploadForFeishu()` / `sendFileToFeishu()`，复用同一个 `im:resource` 权限。
+- **`npm run dist`**：一条命令出 `tgz` + 源码 `zip` + `SHA256SUMS.txt`，
+  并提示是否还有未提交改动（`scripts/dist.mjs`）。
+
+### Tests
+
+- 273 tests (was 267)：扩展名分流、图片/文件上传、上传失败提示权限、
+  空文件/超限/缺参数、文字+文件的发送顺序。
+
 ## [0.19.0] — 2026-11-08
 
 多选题不用再记编号：飞书原生多选下拉 + 提交按钮。

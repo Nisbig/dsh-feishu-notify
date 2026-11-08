@@ -221,6 +221,44 @@ driven by **when an event last arrived**.
 Sends **retry once** after 300 ms, but only for network-ish failures (`ECONNRESET`, `ETIMEDOUT`, `fetch failed`);
 "no permission" or "bad argument" errors are never replayed.
 
+### Push a file to Feishu (DSH → Feishu)
+
+The other direction works too: after producing a docx, screenshot or report, send it with one command.
+
+```bash
+# to the chat you last talked in (easiest)
+node scripts/send-file.mjs report.docx --to-last
+
+# with a caption
+node scripts/send-file.mjs shot.png --to-last --text "today's chart"
+
+# a specific chat (repeatable)
+node scripts/send-file.mjs report.docx --to oc_xxxxxxxx
+
+# check config and file only, send nothing
+node scripts/send-file.mjs report.docx --to-last --dry
+```
+
+| Item | Notes |
+|---|---|
+| What is sent | `.png/.jpg/.jpeg/.webp/.gif/.bmp/.ico` become an **image message** (inline preview), everything else a **file message** |
+| Size | 30 MB cap (Feishu's own limit) |
+| Order | The caption goes first, then the file; a failed caption does not block the file |
+| Target | `--to` > `--to-last` > `DSH_NOTIFY_FEISHU_RECEIVE_CHATS` from `.env` |
+| Scope | The same **`im:resource`** used for downloads |
+| Config | Same chain as the plugin: env → `~/.dsh/dsh-feishu-notify.env` → `~/.dsh/.env` → `<cwd>/.env` |
+
+> A session can run it directly: ask "send me that report on Feishu" and it will.
+
+### Packaging
+
+```bash
+npm run dist
+```
+
+Writes three artifacts into `dist/`: `dsh-feishu-notify-<version>.tgz` (for `dsh plugin add`),
+`<version>-source.zip` (for people without git), and `SHA256SUMS.txt`.
+
 ### Approve from Feishu
 
 Off by default. When enabled, an approval request becomes a card:
