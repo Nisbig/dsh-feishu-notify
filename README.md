@@ -136,6 +136,11 @@ The catalogue lives in `~/.dsh/dsh-feishu-notify.chats.json` (chat id, name and 
 
 **Rate limit (`maxPerMinute`)** — per chat, 60-second sliding window, default **6/min**. Edit it on the page (1–600) or set **`0` for no limit**; saving applies immediately, no restart. It only gates inbound commands, never outbound notifications.
 
+**Groups require an @** — on by default (`requireMentionInGroups: true`). In a group only messages that
+mention the bot are handled; mentions of other people are ignored **silently** (no reply, no interruption).
+Direct messages never need an @. The bot's own `open_id` is fetched once via `bot/v3/info` at startup;
+if that fails it degrades to "any mention counts".
+
 ### Multi-task: hand a command to a specific session
 
 When several sessions are open in DSH, a plain message goes to the default one. Three ways to pick another:

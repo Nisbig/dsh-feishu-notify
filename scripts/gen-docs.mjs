@@ -60,6 +60,7 @@ const INBOUND_NOTES = {
   commandPrefix: '指令前缀，默认 `#dsh`',
   maxPerMinute: '每个会话独立的 60 秒窗口；`0` = 不限制，最大 600',
   sessionId: '指令交给哪个会话；空 = 最近一个根会话',
+  requireMentionInGroups: '群里要 @ 机器人才响应（私聊永远不需要）；关掉则群里任何消息都处理',
 }
 
 /** 「在飞书里直接批准」字段的中文说明。 */
