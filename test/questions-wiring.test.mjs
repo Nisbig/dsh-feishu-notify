@@ -336,3 +336,22 @@ test('问答自检：?multi=1 发多选表单卡，提交后回显多个选项',
     feishu.restore()
   }
 })
+test('问答复底：认不出 kind 的表单提交，按唯一待答问题处理', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, questionHandler } = mount('cli_q_form_fallback')
+    const answerPromise = questionHandler(questionRequest({ id: 'qfb', multiSelect: true }), () => Promise.resolve({ answers: [] }))
+    await waitFor(() => feishu.sent.length === 1, '问答卡片')
+
+    // 真实飞书可能只给 action.value = { choice: [...] }，没有我们的 kind
+    const res = await postCallback(callback, {
+      schema: '2.0',
+      header: { event_type: 'card.action.trigger', token: 'tok' },
+      event: { operator: { open_id: 'ou_me' }, action: { name: 'submit', value: { choice: ['staging'] } } },
+    })
+    assert.equal(res.json().toast.type, 'success')
+    assert.deepEqual(await answerPromise, { answers: [{ id: 'qfb', selected: ['staging'] }] })
+  } finally {
+    feishu.restore()
+  }
+})

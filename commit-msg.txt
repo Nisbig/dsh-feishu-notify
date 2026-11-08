@@ -1,12 +1,11 @@
-docs: quickstart covers the 0.19/0.20 features
+fix: accept Feishu form submits whose payload carries no kind (0.20.2)
 
-The setup guide stopped at 'a card arrived'. It now walks through the whole
-current surface:
+Real clicks arrived but were answered with '未知操作': the form submit payload does
+not put our button value where the code looked. Now the raw action payload is
+logged (so the real shape can be pinned down) and, when kind is missing, a
+submission is matched against the single pending question.
 
-- verification checklist gains link-health, approval/question/multi-select
-  self-tests, image intake and the reverse file send
-- new 'daily commands' cheat sheet (plain, @title, @最近, 列表 + number, help,
-  images, files, approvals, answers)
-- new 'packaging' section for npm run dist
-- error table gains im:resource, @title misses, multi-select form and the
-  {{model}} wake-up failure
+Also: register() accepts a per-entry timeoutMs and /api/question-test takes
+?timeout= so a self-test can stay open longer than 60 s while debugging.
+
+tests: 277
