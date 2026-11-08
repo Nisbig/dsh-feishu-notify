@@ -1,8 +1,12 @@
-feat: @最近 alias for the session that received last (0.20.1)
+docs: quickstart covers the 0.19/0.20 features
 
-Remembering session titles is friction, so @最近 (also @上一个, @上次, @刚才, @last,
-@recent) targets whatever last actually received a command; with no history it
-falls back to the most recently active session. A real session literally named
-最近 still wins, since titles are matched first.
+The setup guide stopped at 'a card arrived'. It now walks through the whole
+current surface:
 
-tests: 276
+- verification checklist gains link-health, approval/question/multi-select
+  self-tests, image intake and the reverse file send
+- new 'daily commands' cheat sheet (plain, @title, @最近, 列表 + number, help,
+  images, files, approvals, answers)
+- new 'packaging' section for npm run dist
+- error table gains im:resource, @title misses, multi-select form and the
+  {{model}} wake-up failure
