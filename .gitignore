@@ -19,3 +19,5 @@ tools/.tunnel-url.txt
 tools/lt/
 tools/sdk/
 tools/*.exe
+# 提交时用的临时消息文件（别进仓库）
+commit-msg.txt
