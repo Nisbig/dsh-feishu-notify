@@ -28,7 +28,7 @@ function mockFeishu() {
 
 /** 两个「正在运行」的会话，各自记录收到的指令。 */
 function makeAgents() {
-  const inbox = { a: [], b: [] }
+  const inbox = { a: [], b: [], cancels: [] }
   const agents = [
     { id: 'session-aaaa1111', status: 'running', session: { id: 'session-aaaa1111' }, followup: (message) => inbox.a.push(message.content[0].text) },
     { id: 'session-bbbb2222', status: 'running', session: { id: 'session-bbbb2222' }, followup: (message) => inbox.b.push(message.content[0].text) },
@@ -151,10 +151,10 @@ test('路由：发「帮助」回一份用法说明', async () => {
 })
 /** 给假会话配上标题，@ 路由用得上。 */
 function mountWithTitles(titles) {
-  const inbox = { a: [], b: [] }
+  const inbox = { a: [], b: [], cancels: [] }
   const agents = [
-    { id: 'session-aaaa1111', status: 'running', session: { id: 'session-aaaa1111' }, followup: (m) => inbox.a.push(m.content[0].text) },
-    { id: 'session-bbbb2222', status: 'running', session: { id: 'session-bbbb2222' }, followup: (m) => inbox.b.push(m.content[0].text) },
+    { id: 'session-aaaa1111', status: 'running', session: { id: 'session-aaaa1111' }, followup: (m) => inbox.a.push(m.content[0].text), cancel: (cause) => inbox.cancels.push({ id: 'session-aaaa1111', cause }) },
+    { id: 'session-bbbb2222', status: 'running', session: { id: 'session-bbbb2222' }, followup: (m) => inbox.b.push(m.content[0].text), cancel: (cause) => inbox.cancels.push({ id: 'session-bbbb2222', cause }) },
   ]
   const webServer = fakeWebServer()
   const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
@@ -235,6 +235,50 @@ test('@最近 没内容时提示补内容', async () => {
     const { callback } = mountWithTitles({ 'session-aaaa1111': '前端日报' })
     const res = await post(callback, textEvent('@最近'))
     assert.equal(res.json().reason, 'empty-body')
+  } finally {
+    feishu.restore()
+  }
+})
+test('控制：`@标题 停止` 只中断那个会话', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mountWithTitles({ 'session-aaaa1111': '前端日报', 'session-bbbb2222': '排查问题' })
+    await post(callback, textEvent('@排查问题 先跑着'))
+    const res = await post(callback, textEvent('@排查问题 停止'))
+    assert.equal(res.json().control, 'stop')
+    assert.equal(res.json().stopped, true)
+    assert.equal(inbox.cancels.length, 1)
+    assert.equal(inbox.cancels[0].id, 'session-bbbb2222')
+    assert.deepEqual(inbox.cancels[0].cause, { kind: 'user' })
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('控制：裸 `停止` 作用于最近投递的会话', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mountWithTitles({ 'session-aaaa1111': '前端日报', 'session-bbbb2222': '排查问题' })
+    await post(callback, textEvent('@前端日报 干活'))
+    const res = await post(callback, textEvent('停止'))
+    assert.equal(res.json().stopped, true)
+    assert.equal(inbox.cancels[0].id, 'session-aaaa1111')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('控制：`状态` 回一份会话状态', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mountWithTitles({ 'session-aaaa1111': '前端日报', 'session-bbbb2222': '排查问题' })
+    const res = await post(callback, textEvent('状态'))
+    assert.equal(res.json().control, 'status')
+    await waitFor(() => feishu.sent.length >= 1, '状态回执')
+    const text = String(feishu.sent[0].body.content)
+    assert.match(text, /会话状态/)
+    assert.match(text, /前端日报/)
+    assert.match(text, /排查问题/)
   } finally {
     feishu.restore()
   }

@@ -176,6 +176,20 @@ is not stolen by `日报`; order is exact → startsWith → includes.
 - Several matches → the candidates are listed, you refine it; **it never guesses**
 - Don't want to remember titles → `@最近 内容` (also `@上一个` / `@上次` / `@last`) goes to whatever received last
 
+### Control: stop and status
+
+Feishu is not only an input channel — it can intervene:
+
+```
+状态               → which sessions are running or idle, which is the default, which got the last command
+停止               → cancel the current turn of the session that last received a command
+@前端日报 停止      → cancel just that one
+@最近 停止          → cancel the previous target
+```
+
+Stop uses the host's `agent.cancel({ kind: 'user' })`, identical to pressing stop in the UI, and only
+acts on **running** sessions (a stop command never wakes a dormant one).
+
 **② Send `列表` (list) to get numbers**
 
 ```

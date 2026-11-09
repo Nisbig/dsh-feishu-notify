@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseRoute, parseAtCommand, matchByLabel, formatSessionList, formatHelp, resolveRoute, createSessionRoster } from '../lib/session-router.js'
+import { parseRoute, parseAtCommand, parseControl, matchByLabel, formatSessionList, formatStatus, formatHelp, resolveRoute, createSessionRoster } from '../lib/session-router.js'
 
 test('解析：列表命令与「编号 + 内容」', () => {
   assert.deepEqual(parseRoute('列表'), { kind: 'list' })
@@ -116,4 +116,26 @@ test('@最近 / last 被识别成别名，而不是标题', () => {
   const named = parseAtCommand('@最近 干活', ['最近'])
   assert.equal(named.alias, undefined)
   assert.equal(named.label, '最近')
+})
+test('控制命令解析：停止 / 状态', () => {
+  for (const word of ['停止', '停', '中断', 'stop', 'CANCEL', 'abort']) {
+    assert.deepEqual(parseControl(word), { kind: 'stop' }, word)
+  }
+  for (const word of ['状态', '进度', 'status']) {
+    assert.deepEqual(parseControl(word), { kind: 'status' }, word)
+  }
+  assert.equal(parseControl('帮我停止构建'), undefined, '句子里出现不算控制命令')
+  assert.equal(parseControl(''), undefined)
+})
+
+test('状态文案：列出会话、标出默认与最近、带最近投递时间', () => {
+  const text = formatStatus([
+    { id: 'a', label: '前端日报', status: 'running', live: true },
+    { id: 'b', label: '排查问题', status: '', live: false },
+  ], { currentId: 'a', lastRoutedId: 'a', lastRoutedAt: Date.now() - 60_000 })
+  assert.match(text, /2 个|1 个在运行/)
+  assert.match(text, /1\. 前端日报 — running（默认、最近收到指令）/)
+  assert.match(text, /2\. 排查问题 — 未运行/)
+  assert.match(text, /最近一次投递：1 分钟前/)
+  assert.match(formatStatus([]), /没有可用的会话/)
 })
