@@ -54,10 +54,27 @@ session session-xxxx · D:\projects\日常
 **不管用哪种方式装，最后都必须让 profile 里出现一条 `id: feishu-notify` 的条目**——
 `dsh plugin add` 只负责把文件装进 `node_modules`，不会自动挂载。挂载用 GUI 的插件页，或手工加条目（见下）。
 
-### 拿到 `.tgz` 包（推荐给使用者）
+### 从 npm 安装（最省事）
 
 ```powershell
-dsh plugin --profile desktop add D:\下载\dsh-feishu-notify-0.10.4.tgz
+dsh plugin --profile desktop add dsh-feishu-lark-notify
+```
+
+包名是 **`dsh-feishu-lark-notify`**（npm 上 `dsh-feishu-notify` 已被别人占用）。
+装完在 profile 里加一条 `id: feishu-notify` 的挂载，`name` 写包名：
+
+```yaml
+- insert:
+    - id: feishu-notify
+      name: 'dsh-feishu-lark-notify'
+```
+
+包自带的 `cordis.patch.yml` 只包含**飞书这一路**的默认配置（其余渠道不再写成空壳）。
+
+### 拿到 `.tgz` 包（离线 / 内网）
+
+```powershell
+dsh plugin --profile desktop add D:\下载\dsh-feishu-lark-notify-0.21.0.tgz
 ```
 
 装完在 DSH 的插件页启用，或按下面「手工 patch」加一条。

@@ -1,7 +1,7 @@
 {
-  "name": "dsh-feishu-notify",
-  "version": "0.21.0",
-  "description": "Push DSH turn-completion and needs-your-input notifications to Feishu, WeCom, DingTalk, Slack, Discord, Telegram, email or any webhook — pick the group or DM in a built-in web settings page, choose push-only or two-way (long connection / URL callback), and full or trimmed content.",
+  "name": "dsh-feishu-lark-notify",
+  "version": "0.21.1",
+  "description": "把 DSH 的任务完成 / 需要你处理的通知推到飞书（Lark）：在飞书里点审批、答选择题、按标题把指令交给指定会话，也能收发图片和文件。自带可视化配置页。",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -46,5 +46,17 @@
     "docs": "node scripts/gen-docs.mjs",
     "send-file": "node scripts/send-file.mjs",
     "dist": "node scripts/dist.mjs"
-  }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://gitee.com/zy230252/dsh-feishu-notify.git"
+  },
+  "homepage": "https://gitee.com/zy230252/dsh-feishu-notify",
+  "bugs": {
+    "url": "https://gitee.com/zy230252/dsh-feishu-notify/issues"
+  },
+  "author": "zy230252"
 }

@@ -1,12 +1,16 @@
 # 组合包 patch：由插件管理器（plugin_manager / dsh plugin add）插入 profile。
-# 行 id 固定为 feishu-notify，设置页保存的配置会写进同 id 的覆盖行。
+# 行 id 固定为 feishu-notify，配置页保存的配置会写进同 id 的覆盖行。
 #
-# 每个渠道独立开关（enabled）与独立配置；只开了开关但没填地址的渠道会被跳过。
-# 兼容旧版：顶层 webhook/secret 仍会被当作飞书渠道读取。
+# 只带飞书这一路的默认值：其余渠道（企业微信 / 钉钉 / Slack / Discord /
+# Telegram / 邮件 / 通用 webhook）的代码还在，但不再写进默认配置，
+# 需要时在配置页或 YAML 里自己加。这样装完不会在 profile 里堆一堆空壳。
 - insert:
     - id: feishu-notify
-      name: 'dsh-feishu-notify'
+      name: 'dsh-feishu-lark-notify'
       config:
+        # 配置页里只显示飞书（[] = 全部显示）
+        ui:
+          focusChannels: [feishu]
         channels:
           feishu:
             enabled: false
@@ -15,35 +19,6 @@
             # 用应用机器人发消息（与接收 @消息同一身份）；目标会话支持群聊与单聊
             useAppBot: false
             receiveChatIds: []
-          wecom:
-            enabled: false
-            webhooks: []
-          dingtalk:
-            enabled: false
-            webhooks: []
-            secret: ''
-          slack:
-            enabled: false
-            webhooks: []
-          discord:
-            enabled: false
-            webhooks: []
-          telegram:
-            enabled: false
-            botToken: ''
-            chatIds: []
-          email:
-            enabled: false
-            host: ''
-            port: 465
-            secure: true
-            user: ''
-            pass: ''
-            to: []
-          webhook:
-            enabled: false
-            webhooks: []
-            secret: ''
         # 需要通知的 turn/end 原因：completed / error / blocked / aborted / max-tokens / interrupted / forked
         events: [completed, error, blocked]
         # 需要用户处理的提醒：审批请求 / Agent 提问 / 目标受阻
@@ -56,8 +31,6 @@
         includeDetails: true
         # 最终回答长度：0 = 完整展开（不截断）
         maxChars: 0
-        # 标题前缀。飞书/钉钉/企业微信开了「自定义关键词」白名单时，
-        # 把它改成那个关键词最省事——它总会出现在消息标题里。
+        # 标题前缀。飞书开了「自定义关键词」白名单时，把它改成那个关键词最省事。
         titlePrefix: DSH
-        # 其它：notifySubagents / minDurationMs / maxChars / timeoutMs / uiPrefix / logFile
         logFile: ''

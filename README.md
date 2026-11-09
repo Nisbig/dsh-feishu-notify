@@ -56,10 +56,28 @@ session session-xxxx · D:\projects\日常
 `dsh plugin add` only puts files into `node_modules`; it does not mount the plugin. Mount it from the
 GUI's Plugins page, or add the entry by hand (below).
 
-### From a `.tgz` package (recommended for end users)
+### From npm (easiest)
 
 ```powershell
-dsh plugin --profile desktop add D:\Downloads\dsh-feishu-notify-0.10.4.tgz
+dsh plugin --profile desktop add dsh-feishu-lark-notify
+```
+
+The package is **`dsh-feishu-lark-notify`** (`dsh-feishu-notify` on npm belongs to someone else).
+Then mount it in the profile with `name` set to the package name:
+
+```yaml
+- insert:
+    - id: feishu-notify
+      name: 'dsh-feishu-lark-notify'
+```
+
+The bundled `cordis.patch.yml` only carries Feishu defaults — the other channels are no longer written
+as empty shells.
+
+### From a `.tgz` package (offline / air-gapped)
+
+```powershell
+dsh plugin --profile desktop add D:\Downloads\dsh-feishu-lark-notify-0.21.0.tgz
 ```
 
 Then enable it on the Plugins page, or add the entry manually as shown below.

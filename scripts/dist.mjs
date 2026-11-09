@@ -3,8 +3,8 @@
  * 一键出发布物：`npm run dist`
  *
  * 产出（都在 `dist/`）：
- *   dsh-feishu-notify-<版本>.tgz           npm 包（给 `dsh plugin add` 用）
- *   dsh-feishu-notify-<版本>-source.zip    源码 zip（给不想用 git 的人）
+ *   <包名>-<版本>.tgz                     npm 包（给 `dsh plugin add` 用）
+ *   <包名>-<版本>-source.zip              源码 zip（给不想用 git 的人）
  *   SHA256SUMS.txt                         两个包的校验和
  *
  * 需要干净的 git 工作区（有未提交改动会提示，但不阻止）。
@@ -37,7 +37,7 @@ function sha256(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 }
 
-console.log(`打包 dsh-feishu-notify ${version}`)
+console.log(`打包 ${pkg.name} ${version}`)
 
 try {
   const dirty = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim()
@@ -52,7 +52,7 @@ fs.mkdirSync(dist, { recursive: true })
 runNpm(['pack', '--pack-destination', dist])
 
 try {
-  const zip = path.join(dist, `dsh-feishu-notify-${version}-source.zip`)
+  const zip = path.join(dist, `${pkg.name}-${version}-source.zip`)
   run('git', ['archive', '--format=zip', `-o`, zip, 'HEAD'])
 } catch {
   console.warn('⚠️  源码 zip 生成失败（需要 git 历史）')
