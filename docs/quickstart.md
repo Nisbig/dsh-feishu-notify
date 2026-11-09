@@ -20,6 +20,17 @@
 
 ## 1. 拿到代码
 
+**方式 A：从 npm 装（推荐，不用管源码）**
+
+```powershell
+dsh plugin --profile desktop add dsh-feishu-lark-notify
+```
+
+包名是 **`dsh-feishu-lark-notify`**（npm 上 `dsh-feishu-notify` 已被别人占用，
+本仓库早期的包名也是后者，别装错）。装完直接跳到第 2 节的「方式 B」，把挂载条目加上。
+
+**方式 B：从仓库拖源码**
+
 ```powershell
 git clone <仓库地址> dsh-feishu-notify
 ```
