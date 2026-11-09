@@ -164,7 +164,39 @@ http://127.0.0.1:<当前端口>/plugins/feishu-notify
 
 ---
 
-## 7. 怎么确认真的成了
+## 7. 配完先跑一次体检（强烈建议）
+
+配置错的时候，飞书那边的表现都一样：**发消息没反应**，或者只有一个 `99991672`。先让脚本把问题指出来：
+
+```powershell
+node scripts/doctor.mjs          # 只读检查，不发任何消息
+node scripts/doctor.mjs --send   # 额外真发一条，确认「能发出去」
+npm run doctor                   # 等价于第一种
+```
+
+它会逐项告诉你：
+
+```
+✅ 飞书渠道已启用
+✅ App ID / App Secret 已提供
+✅ 能拿到 tenant_access_token
+✅ 机器人身份：DeepSeek
+✅ 能读会话目录（0 个群）
+✅ 会话可达：oc_xxx（单聊）
+✅ 接收指令已开（长连接）
+✅ 长连接 SDK 已安装
+❌ 缺权限：需要去开放平台勾 …（有错误码会翻译成人话）
+⚠️ 按钮回调要人工确认：card.action.trigger 必须单独订阅
+```
+
+会话配置它会同时读 `.env` 和 **profile patch**——因为在配置页里点选的会话是写进 patch 的。
+
+> 有两件是 API 查不出来的，脚本会固定提醒：**卡片回调 `card.action.trigger`** 和
+> **消息事件 `im.message.receive_v1`** 必须在开放平台手工订阅。
+
+---
+
+## 8. 怎么确认真的成了
 
 | 检查点 | 期望看到 |
 |---|---|
@@ -180,7 +212,7 @@ http://127.0.0.1:<当前端口>/plugins/feishu-notify
 
 ---
 
-## 8. 日常用法速查
+## 9. 日常用法速查
 
 在飞书私聊里发：
 
@@ -205,7 +237,7 @@ node scripts/send-file.mjs 截图.png --to-last --text "报表"
 
 ---
 
-## 9. 打包给别人
+## 10. 打包给别人
 
 ```bash
 npm run dist
@@ -221,7 +253,7 @@ npm run dist
 
 ---
 
-## 10. 常见错误对照表
+## 11. 常见错误对照表
 
 | 现象 | 原因 / 修法 |
 |---|---|
@@ -241,7 +273,7 @@ npm run dist
 
 ---
 
-## 11. 安全与提交注意事项
+## 12. 安全与提交注意事项
 
 - **不要**把 `~/.dsh/dsh-feishu-notify.env`、profile 的 `cordis.patch.yml`、`notify.log` 提交到 git —— 里面有密钥和你自己的 `chat_id`（仓库的 `.gitignore` 已经排除了 `.env*`、`*.log`）。
 - `~/.dsh/dsh-feishu-notify.chats.json` 只存会话 id、名字、类型，不含消息内容，但它属于**本机数据**，同样别上传。
