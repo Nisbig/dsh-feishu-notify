@@ -53,9 +53,33 @@ compat: {"plugin":"0.1.1","node":"v24.21.0","listens":"session/event → turn/en
 ## 配置页打不开（404）
 
 - 确认已安装并启用：`cordis.patch.yml` 里有 `id: feishu-notify` 的条目。
+- **最常见：条目被保存操作整体覆盖掉了。** 插件在 profile 里需要**两段**——
+  `insert:` 里的挂载行（负责让它加载）+ 顶层同 id 的配置行（负责选项）。少了挂载行，
+  代码和配置都还在，但插件就是不加载：
+
+  ```yaml
+  - insert:
+      - id: feishu-notify
+        name: 'dsh-feishu-lark-notify'     # 或 file:///…/lib/index.js
+
+  - id: feishu-notify
+    name: 'dsh-feishu-lark-notify'
+    config:
+      channels: { feishu: { … } }
+  ```
+
+  检查命令：`grep -n 'feishu-notify' ~/.dsh/profiles/<profile>/cordis.patch.yml`，
+  数一下 `insert:` 下面有没有出现一次。恢复：从同目录的
+  `cordis.patch.yml.bak-<时间戳>` 里把这两段贴回来，再重启。
+
+  插件在保存后会**自检**这一点：如果发现条目结构不完整，页面不会自动刷新，而是直接
+  用红字告诉你缺哪一段（并写进「最近一次失败」）。
 - 确认 profile 挂载了 web 宿主（`webServer`）。headless / 纯 CLI profile 不提供 HTTP 服务，属于预期行为。
 - 查看插件日志是否写了 `配置页: /plugins/feishu-notify（仅本机）`；若写了 `注册配置页失败: duplicate prefix route`，说明上一次注册没释放，重启 DSH。
 - 用了自定义 `uiPrefix` 时路径会变（例如 `/plugins/notify`）。
+
+> 端口每次重启 DSH 都会变，404 也可能是你开着旧标签页。用当前 GUI 的地址加
+> `/plugins/feishu-notify`，或直接问助手拿最新端口。
 
 ## 页面能打开，但「保存并生效」报错
 
