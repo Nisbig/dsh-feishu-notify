@@ -33,6 +33,23 @@ DSH（DeepSeek Harness）每轮对话结束时，向**飞书**推送任务完成
 session session-xxxx · D:\projects\日常
 ```
 
+## 30 秒上手
+
+```powershell
+dsh plugin --profile desktop add dsh-feishu-lark-notify   # 装（包名就叫这个）
+npm run doctor --prefix <插件目录>                          # 体检：配错了会直接说缺什么
+```
+
+在 profile 里加一条挂载（`name` 写包名），然后打开 `/plugins/feishu-notify` 点选会话即可：
+
+```yaml
+- insert:
+    - id: feishu-notify
+      name: 'dsh-feishu-lark-notify'
+```
+
+完整步骤（建应用、勾权限、写 `.env`）见 [从零配置](docs/quickstart.md)。
+
 ## 特性
 
 - **八个渠道，各自独立开关**：飞书、企业微信、钉钉（自动加签）、Slack、Discord、Telegram、邮件（内置 SMTP）、通用 Webhook。开一个不影响另一个，只开开关没填地址只会被跳过。
@@ -46,8 +63,12 @@ session session-xxxx · D:\projects\日常
 - **卡片或纯文本**：项目、任务、耗时、工具调用次数、最终回答摘要、session id。
 - **支持加签**：开了「签名校验」的机器人走 HMAC-SHA256 签名。
 - **不刷屏**：默认不通知子 agent 的轮次；`minDurationMs` 可丢弃过短的轮次。
-- **不炸主流程**：webhook 挂了只写日志，绝不抛回事件循环。
-- **可选：接收 `@机器人` 指令**（默认关闭）：建一个企业自建应用并把事件订阅指到插件的回调端点，就能在群里 `@机器人 #dsh 跑一下测试` 让 DSH 干活。四道闸默认全关：验签、白名单（群+人）、指令前缀、限流，且默认 `dryRun` 只解析不执行。详见 [docs/inbound.md](docs/inbound.md)。
+- **可选：接收指令，双向控制**（默认关闭）：长连接收消息（无需公网），支持 `列表` + 编号、`@标题`、`@最近` 把指令交给指定会话；`停止` 中断当前轮、`状态` 看各会话在跑还是空闲。白名单、前缀、限流、`dryRun` 四道闸默认全关。详见 [docs/inbound.md](docs/inbound.md)。
+- **附件双向**：飞书发来的图片/文件下载到本地并把路径交给会话；反过来 `npm run send-file` 把你的产物推回飞书。
+- **一键体检**：`npm run doctor` 逐项检查配置、权限、会话可达、能否发送，缺什么直接说，不用猜错误码。
+- **链路看得见**：配置页显示「最近收到消息」「探活正常/失败」「最近一次失败原文」；每 3 分钟主动探一次，断线不再静默。
+- **推来的内容可裁剪**：思考过程默认**不推**；任务/回答/项目名/工具次数/耗时/时间/session 八项逐项开关。
+- **坏链路不拖累主流程**：发送失败自动重试一次；长连接断了有探活兜底；通知挂了也只写日志，绝不抛回事件循环。
 
 ## 安装
 
@@ -318,7 +339,7 @@ node scripts/send-file.mjs 报告.docx --to-last --dry
 npm run dist
 ```
 
-一次产出 `dist/` 下三件套：`dsh-feishu-notify-<版本>.tgz`（`dsh plugin add` 用）、
+一次产出 `dist/` 下三件套：`dsh-feishu-lark-notify-<版本>.tgz`（`dsh plugin add` 用）、
 `<版本>-source.zip`（不想用 git 的人）、`SHA256SUMS.txt`（校验和）。
 
 ### 在飞书里直接批准

@@ -201,7 +201,7 @@ npm run doctor                   # 等价于第一种
 | 检查点 | 期望看到 |
 |---|---|
 | 页面「最近发送日志」 | `chat-test 已发送 -> oc_xxx`、`message_id=om_xxx` |
-| `<插件目录>/notify.log`（如果配了 `logFile`） | `feishu-notify 0.20.1 ready`、`配置页: /plugins/feishu-notify`、`长连接：已发起连接`、`限流：每个会话每分钟 6 条` |
+| `<插件目录>/notify.log`（如果配了 `logFile`） | `feishu-notify 0.25.0 ready`、`配置页: /plugins/feishu-notify`、`长连接：已发起连接`、`限流：每个会话每分钟 6 条` |
 | 飞书 | 收到一张卡片 |
 | 双向模式 | 私聊机器人发一句话 → DSH 会话里出现这条指令，日志有 `ws：已提交指令到会话 session-xxx` |
 | 页面「链路状态」那一行 | `🟢 最近收到消息：刚刚` —— 说明长连接真的在收事件（不是只有「已发起」） |
@@ -250,8 +250,8 @@ npm run dist
 
 | 文件 | 给谁 |
 |---|---|
-| `dsh-feishu-notify-<版本>.tgz` | 用 `dsh plugin add <tgz>` 安装的人 |
-| `dsh-feishu-notify-<版本>-source.zip` | 不想用 git 的人 |
+| `dsh-feishu-lark-notify-<版本>.tgz` | 用 `dsh plugin add <tgz>` 安装的人 |
+| `dsh-feishu-lark-notify-<版本>-source.zip` | 不想用 git 的人 |
 | `SHA256SUMS.txt` | 校验下载的文件 |
 
 ---

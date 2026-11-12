@@ -47,8 +47,29 @@ session session-xxxx · D:\projects\日常
 - **Signed webhooks**: HMAC-SHA256 signing for bots that enable 签名校验.
 - **No subagent spam**: child-agent turns are skipped by default.
 - **Quiet mode**: `minDurationMs` drops short turns.
-- **Fail-safe**: a broken webhook never throws into the agent loop; failures land in the log.
-- **Optional inbound `@bot` commands** (off by default): point a Feishu custom app's event subscription at the plugin's callback endpoint and `@bot #dsh run the tests` in a group drives DSH. Four gates ship closed — signature check, whitelist (chat + user), command prefix, rate limit — and `dryRun` means it only parses, never executes. See [docs/inbound.md](docs/inbound.md).
+- **Optional inbound commands, with control** (off by default): a long connection receives messages (no public URL) and understands `列表` + a number, `@title …`, `@最近 …` to target a specific session. `停止` cancels the current turn, `状态` reports which sessions are running. Four gates ship closed — signature, whitelist, prefix, rate limit — plus `dryRun`. See [docs/inbound.md](docs/inbound.md).
+- **Attachments both ways**: images and files sent from Feishu are downloaded and their path handed to the session; `npm run send-file` pushes your artifacts back to Feishu.
+- **One-command check-up**: `npm run doctor` verifies config, scopes, chat reachability and a real send — it tells you what is missing instead of leaving you with an error code.
+- **The link is visible**: the page shows last inbound time, probe status and the last failure text; a probe runs every 3 minutes so a dead connection is no longer silent.
+- **Trim the payload**: reasoning is **not pushed** by default, and prompt / answer / project / tool count / duration / time / session are eight individual toggles.
+- **Resilient by default**: sends retry once, a dropped link surfaces in the probe, and a broken notifier only writes a log line.
+
+## Quick start (30 seconds)
+
+```powershell
+dsh plugin --profile desktop add dsh-feishu-lark-notify   # install (that is the package name)
+npm run doctor --prefix <plugin dir>                       # check-up: says what is missing
+```
+
+Add a mount entry to the profile (`name` is the package name), then open `/plugins/feishu-notify` and pick a chat:
+
+```yaml
+- insert:
+    - id: feishu-notify
+      name: 'dsh-feishu-lark-notify'
+```
+
+Full walkthrough (create the app, scopes, `.env`) in [setup from scratch](docs/quickstart.md).
 
 ## Install
 
@@ -306,7 +327,7 @@ node scripts/send-file.mjs report.docx --to-last --dry
 npm run dist
 ```
 
-Writes three artifacts into `dist/`: `dsh-feishu-notify-<version>.tgz` (for `dsh plugin add`),
+Writes three artifacts into `dist/`: `dsh-feishu-lark-notify-<version>.tgz` (for `dsh plugin add`),
 `<version>-source.zip` (for people without git), and `SHA256SUMS.txt`.
 
 ### Approve from Feishu
