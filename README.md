@@ -359,6 +359,25 @@ Tapping a button turns the card into a receipt (who decided, what) and the agent
 | `includeDetails` | `true` | Off = keep project, task, result and answer only; drop duration, tool count, clock time and the `session · cwd` footer |
 | `format` | `card` | `card` (rich) or `text` |
 
+**Reasoning is not pushed by default.** The plugin used to include the `reasoning` / `thinking` text in the
+card — long and low-signal. It is now filtered while collecting, and only comes back if you enable
+`content.reasoning`.
+
+Finer control lives under `content`:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `content.prompt` | `true` | Your task description |
+| `content.answer` | `true` | Final answer body (trimmed by `maxChars`) |
+| `content.project` | `true` | Project name in the title |
+| `content.tools` | `true` | Tool call count |
+| `content.duration` | `true` | Turn duration |
+| `content.time` | `true` | Completion time |
+| `content.session` | `true` | Footer `session` + working directory |
+| `content.reasoning` | **`false`** | The reasoning text itself |
+
+These are the eight checkboxes in the settings page — no YAML editing needed.
+
 ### Keep secrets in `.env`
 
 Webhooks, signing keys and SMTP passwords do not belong in the profile's `cordis.patch.yml`. Put them in `.env`:

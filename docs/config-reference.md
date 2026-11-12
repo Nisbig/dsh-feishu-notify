@@ -174,6 +174,28 @@ ui:
   focusChannels: [feishu]   # 只显示飞书；改成 [] 恢复显示全部八个渠道
 ```
 
+## 推送内容结构（`content`）
+
+每一项单独开关；想发得更瘦就把用不上的关掉。`includeDetails` 是粗档位，这里是细调。
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `project` | `true` | 标题里的项目名 |
+| `prompt` | `true` | 你这次的任务描述 |
+| `answer` | `true` | 最终回答正文（长度受 `maxChars` 限制） |
+| `tools` | `true` | 本轮工具调用次数 |
+| `duration` | `true` | 本轮耗时 |
+| `time` | `true` | 结束时间 |
+| `session` | `true` | 页脚里的 session id 与工作目录 |
+| `reasoning` | `false` | **思考过程**（reasoning / thinking）。默认关闭：又长又没信息量 |
+
+```yaml
+content:
+  reasoning: false   # 不发思考过程（默认）
+  tools: false       # 嫌啰嗦就关掉
+  session: false
+```
+
 ## 环境变量全表
 
 全部以 `DSH_NOTIFY_` 开头。读取顺序（前者覆盖后者）：`process.env` → `DSH_NOTIFY_ENV_FILE` → `~/.dsh/dsh-feishu-notify.env` → `~/.dsh/.env` → `<cwd>/.env`。

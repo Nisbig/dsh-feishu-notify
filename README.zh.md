@@ -371,6 +371,24 @@ npm run dist
 | `includeDetails` | `true` | 关掉 = 精简正文：只留项目、任务、结果、最终回答，省掉耗时、工具次数、时间与 `session · 目录` 页脚 |
 | `format` | `card` | `card` 富文本 / `text` 纯文本 |
 
+**思考过程默认不推送**。以前会把 `reasoning` / `thinking` 那一段推理文字一起塞进卡片，
+又长又没信息量；现在采集阶段就过滤掉了（想看得自己开 `content.reasoning`）。
+
+更细的开关在 `content` 下，每一项单独控制：
+
+| 字段 | 默认 | 说明 |
+|---|---|---|
+| `content.prompt` | `true` | 你这次的任务描述 |
+| `content.answer` | `true` | 最终回答正文（长度受 `maxChars`） |
+| `content.project` | `true` | 标题里的项目名 |
+| `content.tools` | `true` | 工具调用次数 |
+| `content.duration` | `true` | 耗时 |
+| `content.time` | `true` | 结束时间 |
+| `content.session` | `true` | 页脚 `session` + 工作目录 |
+| `content.reasoning` | **`false`** | 思考过程（推理原文），默认不发 |
+
+配置页「通知内容与规则」里就是这 8 个勾选框，不用改 YAML。
+
 ### 用 `.env` 放密钥（推荐）
 
 webhook、签名密钥、SMTP 密码这些不要留在 profile 的 `cordis.patch.yml` 里。放进 `.env`：
