@@ -368,3 +368,20 @@ test('新建：用当前会话的项目目录，并真的设置标题', async ()
     feishu.restore()
   }
 })
+test('新建：自己生成唯一 sessionId，不会撞车', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, mounted } = mountWithTitles({ 'session-aaaa1111': '前端日报' })
+    const first = await post(callback, textEvent('新建 甲 你好'))
+    const second = await post(callback, textEvent('新建 乙 你好'))
+    assert.equal(first.json().created, true)
+    assert.equal(second.json().created, true)
+
+    const ids = mounted.created.map((item) => item.options.sessionId)
+    assert.equal(ids.length, 2)
+    assert.match(ids[0], /^session-[0-9a-f-]{36}$/, '应当是自己生成的 session-<uuid>')
+    assert.notEqual(ids[0], ids[1], '两次新建的 id 必须不同')
+  } finally {
+    feishu.restore()
+  }
+})
