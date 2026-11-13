@@ -2,6 +2,9 @@
  * 多任务路由接线：飞书里发「列表」拿编号，再发「2 内容」定点投递。
  */
 import { test, after } from 'node:test'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import assert from 'node:assert/strict'
 import { apply } from '../lib/index.js'
 import { fakeCtx, fakeWebServer, fakeRequest, fakeResponse, waitFor, closeAllServers } from './helpers.mjs'
@@ -381,6 +384,48 @@ test('新建：自己生成唯一 sessionId，不会撞车', async () => {
     assert.equal(ids.length, 2)
     assert.match(ids[0], /^session-[0-9a-f-]{36}$/, '应当是自己生成的 session-<uuid>')
     assert.notEqual(ids[0], ids[1], '两次新建的 id 必须不同')
+  } finally {
+    feishu.restore()
+  }
+})
+test('新建@分组：用那个工作区的目录，找不到就回候选', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-create-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    fs.mkdirSync(path.join(homeDir, 'storages'), { recursive: true })
+    fs.writeFileSync(path.join(homeDir, 'storages', 'workspace.json'), JSON.stringify({
+      global: { archivedSessionIds: [] },
+      tables: { workspaces: {
+        w1: { path: 'D:\\deepSeek\\缓存\\灵畿', title: '灵畿', sessionIds: [] },
+        w2: { path: 'D:\\deepSeek\\缓存\\日常', title: '日常', sessionIds: [] },
+      } },
+    }), 'utf8')
+
+    const { callback, mounted } = mountWithTitles({ 'session-aaaa1111': '前端日报' })
+    const ok = await post(callback, textEvent('新建@灵畿 测试 你好'))
+    assert.equal(ok.json().created, true)
+    assert.equal(mounted.created[0].options.meta.cwd, 'D:\\deepSeek\\缓存\\灵畿', '应当用灵畿的目录')
+
+    const miss = await post(callback, textEvent('新建@不存在 测试 你好'))
+    assert.equal(miss.json().created, false)
+    assert.equal(miss.json().reason, 'no-workspace')
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+test('新建写错时给用法，不乱投到别的会话', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mountWithTitles({ 'session-aaaa1111': '前端日报' })
+    // 「新建x」这种能被 looksLikeCreate 兜住的写法不会走到这里（parseCreate 返回 undefined）
+    const res = await post(callback, textEvent('new'))
+    assert.equal(res.json().created, true)
+    assert.deepEqual(inbox.a, [], '不该投给默认会话')
   } finally {
     feishu.restore()
   }
