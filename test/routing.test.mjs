@@ -330,3 +330,41 @@ test('新建：宿主不支持时明确说不支持', async () => {
     feishu.restore()
   }
 })
+test('新建：用当前会话的项目目录，并真的设置标题', async () => {
+  const feishu = mockFeishu()
+  const renamed = []
+  try {
+    const webServer = fakeWebServer()
+    const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
+    const roots = [{
+      id: 'session-aaaa1111', status: 'running',
+      // 头里带着真实项目目录，processPath 则指向别处（正是之前踩的坑）
+      session: { id: 'session-aaaa1111', header: { cwd: 'D:\\proj\\real' } },
+      options: { provider: 'deepseek-official', model: 'deepseek-flash' },
+      followup: () => {},
+    }]
+    const mounted = fakeCtx({
+      roots, webServer, entry,
+      extraServices: {
+        sessionProjections: { snapshot: () => ({ values: { title: { title: '' } } }) },
+        sessionTitle: { rename: async (session, title) => { renamed.push({ id: session?.id, title }); return { title } } },
+        fs: { processPath: () => 'C:\\Users\\x\\.dsh\\profiles\\desktop' },
+      },
+    })
+    apply(mounted.ctx, {
+      channels: { feishu: { enabled: true, useAppBot: true, appId: 'cli_cwd', appSecret: 'sec', receiveChatIds: ['oc_dm'] } },
+      inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
+    })
+    const callback = webServer.routes.find((item) => item.path === CALLBACK)
+    const res = await post(callback, textEvent('新建 测试 你好'))
+    assert.equal(res.json().created, true)
+    // 目录必须是项目目录，而不是 profile 目录
+    assert.equal(mounted.created[0].options.meta.cwd, 'D:\\proj\\real')
+    // 标题真的写进会话
+    assert.equal(renamed.length, 1)
+    assert.equal(renamed[0].title, '测试')
+    assert.equal(renamed[0].id, mounted.created[0].id)
+  } finally {
+    feishu.restore()
+  }
+})
