@@ -28,9 +28,27 @@ export function fakeCtx({ roots = [], webServer, configEditor, entry, extraServi
   const registered = []
   /** 插件通过 ctx.logger 写出的日志行（测试断言/排错用）。 */
   const logs = []
+  /** `agents.create()` 的调用记录与新会话收到的指令。 */
+  const created = []
+  const createdInbox = []
+  let createSeq = 0
   const agents = {
     get: (id) => roots.find((agent) => agent.id === id),
     roots: () => roots.slice(),
+    /** 假的新建会话：把 agent 塞进 roots，返回 AgentHandle。 */
+    async create(options) {
+      createSeq += 1
+      const id = `session-created-${createSeq}`
+      const agent = {
+        id,
+        status: 'running',
+        session: { id },
+        followup: (message) => createdInbox.push({ id, text: message.content?.[0]?.text ?? '' }),
+      }
+      roots.push(agent)
+      created.push({ id, options, agent })
+      return { agent, dispose: async () => {} }
+    },
   }
   const services = {
     agents,
@@ -58,6 +76,8 @@ export function fakeCtx({ roots = [], webServer, configEditor, entry, extraServi
   }
   return {
     ctx,
+    created,
+    createdInbox,
     emit(session, event) {
       for (const handler of handlers.get('session/event') ?? []) handler(session, event)
     },

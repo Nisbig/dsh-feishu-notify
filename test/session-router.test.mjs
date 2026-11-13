@@ -3,7 +3,7 @@
  */
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseRoute, parseAtCommand, parseControl, matchByLabel, formatSessionList, formatStatus, formatHelp, resolveRoute, createSessionRoster } from '../lib/session-router.js'
+import { parseRoute, parseAtCommand, parseControl, parseCreate, matchByLabel, formatSessionList, formatStatus, formatCreated, formatHelp, resolveRoute, createSessionRoster } from '../lib/session-router.js'
 
 test('解析：列表命令与「编号 + 内容」', () => {
   assert.deepEqual(parseRoute('列表'), { kind: 'list' })
@@ -138,4 +138,26 @@ test('状态文案：列出会话、标出默认与最近、带最近投递时�
   assert.match(text, /2\. 排查问题 — 未运行/)
   assert.match(text, /最近一次投递：1 分钟前/)
   assert.match(formatStatus([]), /没有可用的会话/)
+})
+test('新建命令解析：标题 / 指令 / 空', () => {
+  assert.deepEqual(parseCreate('新建'), { title: '', text: '' })
+  assert.deepEqual(parseCreate('新建 前端日报'), { title: '前端日报', text: '' })
+  assert.deepEqual(parseCreate('新建 前端日报 帮我看下构建'), { title: '前端日报', text: '帮我看下构建' })
+  assert.deepEqual(parseCreate('new demo run tests'), { title: 'demo', text: 'run tests' })
+  assert.deepEqual(parseCreate('开个 实验 先随便跑跑'), { title: '实验', text: '先随便跑跑' })
+  // 不是新建命令
+  assert.equal(parseCreate('帮我新建一个文件'), undefined)
+  assert.equal(parseCreate('新建x'), undefined)
+  assert.equal(parseCreate(''), undefined)
+})
+
+test('新建回执：有标题/无标题、投递与否', () => {
+  const withTitle = formatCreated({ title: '前端日报', id: 'session-abcd1234', sent: true })
+  assert.match(withTitle, /已创建「前端日报」（#1234）/)
+  assert.match(withTitle, /第一条指令已投进去/)
+  assert.match(withTitle, /@前端日报 内容/)
+
+  const bare = formatCreated({ id: 'session-abcd1234', sent: false })
+  assert.match(bare, /已创建新会话/)
+  assert.match(bare, /等你发第一条指令/)
 })

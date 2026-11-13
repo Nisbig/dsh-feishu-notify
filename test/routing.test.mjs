@@ -153,7 +153,7 @@ test('路由：发「帮助」回一份用法说明', async () => {
 function mountWithTitles(titles) {
   const inbox = { a: [], b: [], cancels: [] }
   const agents = [
-    { id: 'session-aaaa1111', status: 'running', session: { id: 'session-aaaa1111' }, followup: (m) => inbox.a.push(m.content[0].text), cancel: (cause) => inbox.cancels.push({ id: 'session-aaaa1111', cause }) },
+    { id: 'session-aaaa1111', status: 'running', session: { id: 'session-aaaa1111' }, options: { provider: 'deepseek-official', model: 'deepseek-flash' }, followup: (m) => inbox.a.push(m.content[0].text), cancel: (cause) => inbox.cancels.push({ id: 'session-aaaa1111', cause }) },
     { id: 'session-bbbb2222', status: 'running', session: { id: 'session-bbbb2222' }, followup: (m) => inbox.b.push(m.content[0].text), cancel: (cause) => inbox.cancels.push({ id: 'session-bbbb2222', cause }) },
   ]
   const webServer = fakeWebServer()
@@ -167,7 +167,7 @@ function mountWithTitles(titles) {
     inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
   })
   const callback = webServer.routes.find((item) => item.path === CALLBACK)
-  return { callback, inbox }
+  return { callback, inbox, mounted }
 }
 
 test('@ 路由：按标题直接投递，不用先发「列表」', async () => {
@@ -279,6 +279,53 @@ test('控制：`状态` 回一份会话状态', async () => {
     assert.match(text, /会话状态/)
     assert.match(text, /前端日报/)
     assert.match(text, /排查问题/)
+  } finally {
+    feishu.restore()
+  }
+})
+test('新建：建会话 + 投第一条指令 + 之后能按标题找到', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, mounted } = mountWithTitles({ 'session-aaaa1111': '前端日报' })
+    const res = await post(callback, textEvent('新建 实验台 跑一下冒烟'))
+    assert.equal(res.json().created, true)
+    assert.equal(res.json().sent, true)
+    assert.equal(res.json().title, '实验台')
+
+    // 宿主真的被调用了，且带上了模型
+    assert.equal(mounted.created.length, 1)
+    assert.equal(mounted.created[0].options.agentOptions.provider !== undefined, true)
+    assert.equal(mounted.created[0].options.agentOptions.model !== undefined, true)
+    // 第一条指令进了新会话
+    assert.equal(mounted.createdInbox[0].text, '跑一下冒烟')
+
+    // 标题被记住，能直接 @ 它
+    await post(callback, textEvent('@实验台 第二条'))
+    const second = mounted.createdInbox[1]
+    assert.equal(second.text, '第二条', '应当投到同一个新会话')
+    assert.equal(second.id, mounted.created[0].id)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('新建：宿主不支持时明确说不支持', async () => {
+  const feishu = mockFeishu()
+  const webServer = fakeWebServer()
+  const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
+  const roots = [{ id: 'session-aaaa1111', status: 'running', session: { id: 'session-aaaa1111' }, followup: () => {} }]
+  const mounted = fakeCtx({ roots, webServer, entry })
+  // 拆掉 create，模拟老宿主
+  mounted.ctx.get('agents').create = undefined
+  apply(mounted.ctx, {
+    channels: { feishu: { enabled: true, useAppBot: true, appId: 'cli_nc', appSecret: 'sec', receiveChatIds: ['oc_dm'] } },
+    inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
+  })
+  const callback = webServer.routes.find((item) => item.path === CALLBACK)
+  try {
+    const res = await post(callback, textEvent('新建 试验'))
+    assert.equal(res.json().created, false)
+    assert.equal(res.json().reason, 'unsupported')
   } finally {
     feishu.restore()
   }

@@ -211,6 +211,25 @@ Feishu is not only an input channel — it can intervene:
 Stop uses the host's `agent.cancel({ kind: 'user' })`, identical to pressing stop in the UI, and only
 acts on **running** sessions (a stop command never wakes a dormant one).
 
+### Create a session
+
+You can open a new session from Feishu, without touching the computer:
+
+```
+新建                     → open a fresh session
+新建 前端日报             → open one and remember the title "前端日报"
+新建 实验台 跑一下冒烟     → open it and deliver the first command right away
+```
+
+Reply: `🆕 已创建「实验台」（#a1b2），第一条指令已投进去`; afterwards `@实验台 …` reaches it directly.
+
+| Detail | Notes |
+|---|---|
+| Model | Borrowed from a **running** session's `agent.options`, so `{{model}}` is never empty |
+| Directory | The current project's directory |
+| Requires | Host support for `agents.create()`; older hosts reply "not supported" instead of failing oddly |
+| Errors | The host's message is echoed back and recorded as the last failure |
+
 **② Send `列表` (list) to get numbers**
 
 ```
