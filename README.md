@@ -197,6 +197,23 @@ is not stolen by `日报`; order is exact → startsWith → includes.
 - Several matches → the candidates are listed, you refine it; **it never guesses**
 - Don't want to remember titles → `@最近 内容` (also `@上一个` / `@上次` / `@last`) goes to whatever received last
 
+### Sticky target: stop repeating the number
+
+Once you have named a target with @title or a number, **plain messages keep going there**:
+
+`
+@前端日报 帮我跑下构建     → remembers 前端日报
+再跑一下测试                → still 前端日报
+2 换个会话做事              → switches to #2 and sticks to it
+放开                        → releases it
+`
+
+| Detail | Notes |
+|---|---|
+| Basis | The session that last received a command (lastRoutedSessionId) |
+| Expiry | If it is closed or reclaimed the route falls back automatically |
+| Disable | inbound.stickyTarget: false (env DSH_NOTIFY_INBOUND_STICKY=false) |
+
 ### Control: stop and status
 
 Feishu is not only an input channel — it can intervene:
@@ -261,7 +278,7 @@ The bot replies with **non-archived** sessions, running ones first:
 
 | Case | Behaviour |
 |---|---|
-| No number | Goes to the session chosen on the page, else the most recent one |
+| No number | Goes to **the session you last targeted explicitly** (sticky); with no history it falls back to the page selection / most recent root |
 | Number points at a **dormant** session | Woken with `agents.resume` (plus the model that session last used), then delivered |
 | Wake-up fails | The host's original error is echoed back — nothing is dropped silently |
 | More than 10 minutes since `列表` | Numbers expire; send `列表` again. They are pinned to the order you received, so re-listing beats misdelivering |

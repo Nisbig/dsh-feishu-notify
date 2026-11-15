@@ -430,3 +430,61 @@ test('新建写错时给用法，不乱投到别的会话', async () => {
     feishu.restore()
   }
 })
+test('粘性：不带目标的普通消息继续发给上次指定的会话', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mountWithTitles({ 'session-aaaa1111': '前端日报', 'session-bbbb2222': '排查问题' })
+    await post(callback, textEvent('@前端日报 第一条'))
+    assert.deepEqual(inbox.a, ['第一条'])
+    await post(callback, textEvent('第二条'))
+    assert.deepEqual(inbox.a, ['第一条', '第二条'], '应当粘在「前端日报」')
+    assert.deepEqual(inbox.b, [], '不该跑到最近的根会话')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('粘性：编号能切换目标并重新粘住', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mountWithTitles({ 'session-aaaa1111': '前端日报', 'session-bbbb2222': '排查问题' })
+    await post(callback, textEvent('@前端日报 第一条'))
+    await post(callback, textEvent('列表'))
+    await post(callback, textEvent('2 第二条'))
+    assert.deepEqual(inbox.b, ['第二条'])
+    await post(callback, textEvent('第三条'))
+    assert.deepEqual(inbox.b, ['第二条', '第三条'], '之后应当跟着编号 2 走')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('粘性：放开之后回到最近的根会话', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mountWithTitles({ 'session-aaaa1111': '前端日报', 'session-bbbb2222': '排查问题' })
+    await post(callback, textEvent('@前端日报 第一条'))
+    const released = await post(callback, textEvent('放开'))
+    assert.equal(released.json().control, 'release')
+    await post(callback, textEvent('第四条'))
+    assert.deepEqual(inbox.b, ['第四条'], '解除后回到 roots 最后一个')
+    assert.deepEqual(inbox.a, ['第一条'])
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('回执：裸消息会说明交给了哪个会话', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mountWithTitles({ 'session-aaaa1111': '前端日报' })
+    await post(callback, textEvent('@前端日报 第一条'))
+    await post(callback, textEvent('帮我跑下构建'))
+    await waitFor(() => feishu.sent.length >= 1, '回执')
+    const text = String(feishu.sent[feishu.sent.length - 1].body.content)
+    assert.match(text, /已收到，交给「前端日报」/)
+    assert.match(text, /帮我跑下构建/)
+  } finally {
+    feishu.restore()
+  }
+})

@@ -143,6 +143,7 @@
 | `commandPrefix` | `#dsh` | 指令前缀，默认 `#dsh` | `DSH_NOTIFY_INBOUND_PREFIX` |
 | `maxPerMinute` | `6` | 每个会话独立的 60 秒窗口；`0` = 不限制，最大 600 | `DSH_NOTIFY_INBOUND_MAX_PER_MINUTE` |
 | `sessionId` | `''` | 指令交给哪个会话；空 = 最近一个根会话 | `DSH_NOTIFY_INBOUND_SESSION_ID` |
+| `stickyTarget` | `true` | 普通消息发给「上次显式指定的会话」（`@标题` / 编号 / 新建）；关掉则退回「最近的根会话」 | `DSH_NOTIFY_INBOUND_STICKY` |
 | `requireMentionInGroups` | `true` | 群里要 @ 机器人才响应（私聊永远不需要）；关掉则群里任何消息都处理 | `DSH_NOTIFY_INBOUND_REQUIRE_MENTION` |
 
 ## 在飞书里直接批准（`interactive`）
@@ -250,6 +251,7 @@ content:
 | `DSH_NOTIFY_INBOUND_MAX_PER_MINUTE` | `inbound.maxPerMinute` | 数字 |
 | `DSH_NOTIFY_INBOUND_SESSION_ID` | `inbound.sessionId` | string |
 | `DSH_NOTIFY_INBOUND_REQUIRE_MENTION` | `inbound.requireMentionInGroups` | bool |
+| `DSH_NOTIFY_INBOUND_STICKY` | `inbound.stickyTarget` | bool |
 | `DSH_NOTIFY_INTERACTIVE_ENABLED` | `interactive.enabled` | bool |
 | `DSH_NOTIFY_INTERACTIVE_TIMEOUT_MS` | `interactive.timeoutMs` | 数字 |
 | `DSH_NOTIFY_INTERACTIVE_ALLOW_USERS` | `interactive.allowFromUsers` | 列表 |
