@@ -4,6 +4,27 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.28.2] — 2026-11-22
+
+飞书指令不再因为「DSH 刚重启」而要求重发；配置页的「推送内容」开关真的会保存。
+
+### 修复
+
+- **入站指令自动接手最近的会话**：宿主只为「正在跑」的会话建 agent，DSH 重启后窗口里
+  还没打开会话时 `agents.roots()` 是空的，以前这里直接报
+  「没有可用的根会话，请配置 inbound.sessionId」——用户得在飞书里重发一次才成功。
+  现在退一步从会话索引里挑最近的那个（优先当前项目），走 `@标题` 同一条
+  `agents.resume()` 路径唤醒，回执里带上它的标题；确实一个会话都没有时，
+  报错会告诉你用「新建」或先在 DSH 里打开一个会话。
+- **配置页「推送内容」细项会写回**：`rawFrom()` 漏了 `content` 与 `actionGraceMs`，
+  页面提交了但落盘时被丢掉（config-editor 模式保留旧值、patch-file 模式整段消失），
+  表现为「保存成功、重启复原」。现在两者都随配置写回。
+
+### 测试
+
+- 332 tests (was 329)：无运行中会话时自动唤醒最近会话、没有任何历史会话时的可操作报错、
+  「推送内容」在 config-editor 与 patch-file 两种保存方式下都真的落盘。
+
 ## [0.20.1] — 2026-11-08
 
 不想记标题时的退路：`@最近`。

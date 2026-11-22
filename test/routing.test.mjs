@@ -488,3 +488,96 @@ test('回执：裸消息会说明交给了哪个会话', async () => {
     feishu.restore()
   }
 })
+
+/**
+ * 写一个「历史会话」的投影缓存（DSH 重启后磁盘上有的那种）。
+ * @param dir - 索引目录。
+ * @param id - 会话 id（不带 `.json`）。
+ * @param title - 标题。
+ * @param mtimeSeconds - 用来控制「谁更近」。
+ */
+function writeSessionFixture(dir, id, title, mtimeSeconds) {
+  fs.mkdirSync(dir, { recursive: true })
+  const file = path.join(dir, `${id}.json`)
+  fs.writeFileSync(file, JSON.stringify({
+    record: {
+      identity: { cwd: 'D:\\proj\\app', createdAt: 1000 },
+      rows: {
+        title: { val: title },
+        modelSelection: { val: { lastUsed: { provider: 'deepseek-official', model: 'deepseek-flash' } } },
+      },
+    },
+  }), 'utf8')
+  fs.utimesSync(file, mtimeSeconds, mtimeSeconds)
+}
+
+test('兜底：重启后没有任何运行中会话时，自动接手最近的会话（不再要求重发）', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-revive-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    const indexDir = path.join(homeDir, 'storages', 'session_projcache', 'sessions')
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    writeSessionFixture(indexDir, 'session-older', '老的会话', nowSeconds - 600)
+    writeSessionFixture(indexDir, 'session-newer', '最近的会话', nowSeconds)
+
+    const webServer = fakeWebServer()
+    const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
+    // roots 为空 —— 正是 DSH 刚重启、窗口里还没打开会话的状态；
+    // 假宿主自带 `resume()`（见 helpers.mjs），唤醒后会把 agent 放进 roots
+    const mounted = fakeCtx({ roots: [], webServer, entry })
+    apply(mounted.ctx, {
+      channels: { feishu: { enabled: true, useAppBot: true, appId: 'cli_rev', appSecret: 'sec', receiveChatIds: ['oc_dm'] } },
+      inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
+    })
+    const callback = webServer.routes.find((item) => item.path === CALLBACK)
+    assert.ok(callback, '回调路由未注册')
+
+    const res = await post(callback, textEvent('帮我看下构建日志'))
+    assert.equal(res.json().accepted, true, `应当接住这条指令，实际：${JSON.stringify(res.json())}`)
+    assert.deepEqual(mounted.resumed.map((item) => item.id), ['session-newer'], '应当唤醒最近的那个会话')
+    // 唤醒必须带模型，否则 prompt 里的 {{model}} 没有值
+    assert.equal(mounted.resumed[0].options.agentOptions.model, 'deepseek-flash')
+    assert.deepEqual(mounted.createdInbox, [{ id: 'session-newer', text: '帮我看下构建日志' }])
+
+    // 回执里要带上从索引里救回来的标题，而不是干巴巴的「会话」
+    await waitFor(() => feishu.sent.length >= 1, '回执')
+    assert.match(String(feishu.sent[0].body.content), /最近的会话/)
+
+    // 救回来之后要粘住它，下一条普通消息不该再唤醒别的
+    await post(callback, textEvent('再补一条'))
+    assert.deepEqual(mounted.resumed.map((item) => item.id), ['session-newer'], '第二条应当直接复用已唤醒的会话')
+    assert.deepEqual(mounted.createdInbox.map((item) => item.text), ['帮我看下构建日志', '再补一条'])
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+test('兜底：没有任何历史会话时，仍然给出可操作的报错', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ws-revive-empty-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    const webServer = fakeWebServer()
+    const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
+    const mounted = fakeCtx({ roots: [], webServer, entry })
+    apply(mounted.ctx, {
+      channels: { feishu: { enabled: true, useAppBot: true, appId: 'cli_rev2', appSecret: 'sec', receiveChatIds: ['oc_dm'] } },
+      inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
+    })
+    const callback = webServer.routes.find((item) => item.path === CALLBACK)
+    const res = await post(callback, textEvent('帮我看下构建日志'))
+    assert.equal(res.json().ok, false)
+    assert.match(String(res.json().error), /没有可用的根会话/)
+    await waitFor(() => feishu.sent.length >= 1, '错误回执')
+    assert.match(String(feishu.sent[0].body.content), /新建|打开一个会话/)
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})

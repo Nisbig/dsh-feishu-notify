@@ -31,10 +31,27 @@ export function fakeCtx({ roots = [], webServer, configEditor, entry, extraServi
   /** `agents.create()` 的调用记录与新会话收到的指令。 */
   const created = []
   const createdInbox = []
+  /** `agents.resume()` 的调用记录（唤醒休眠会话的用例断言它）。 */
+  const resumed = []
   let createSeq = 0
   const agents = {
     get: (id) => roots.find((agent) => agent.id === id),
     roots: () => roots.slice(),
+    /** 假的唤醒：真的宿主会建一个 agent 并放进 roots，这里照做，保证后续 `get()` / 粘性行为一致。 */
+    async resume(options = {}) {
+      const id = options.resumeSessionId
+      resumed.push({ id, options })
+      const existing = roots.find((agent) => agent.id === id)
+      if (existing !== undefined) return { agent: existing, dispose: async () => {} }
+      const agent = {
+        id,
+        status: 'running',
+        session: { id },
+        followup: (message) => createdInbox.push({ id, text: message.content?.[0]?.text ?? '' }),
+      }
+      roots.push(agent)
+      return { agent, dispose: async () => {} }
+    },
     /** 假的新建会话：把 agent 塞进 roots，返回 AgentHandle。 */
     async create(options) {
       createSeq += 1
@@ -78,6 +95,7 @@ export function fakeCtx({ roots = [], webServer, configEditor, entry, extraServi
     ctx,
     created,
     createdInbox,
+    resumed,
     emit(session, event) {
       for (const handler of handlers.get('session/event') ?? []) handler(session, event)
     },

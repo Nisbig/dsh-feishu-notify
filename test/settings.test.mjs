@@ -129,6 +129,31 @@ test('POST /api/save 走 configEditor 持久化渠道配置', async () => {
   assert.equal(captured.format, 'text')
 })
 
+test('POST /api/save 会把「推送内容」细项一起写回（曾经保存成功但不生效）', async () => {
+  let captured
+  const configEditor = { edit: async (entry, change) => { captured = change(structuredClone(entry.options.config ?? {}), {}) } }
+  const { route } = mount({ configEditor })
+  const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
+  const res = await request(route, {
+    method: 'POST',
+    url: `${PREFIX}/api/save`,
+    headers: { 'x-feishu-notify-token': token },
+    body: {
+      channels: { feishu: { enabled: true, webhooks: [FEISHU_HOOK] } },
+      content: { project: true, prompt: true, answer: true, tools: false, duration: false, time: false, session: false, reasoning: true },
+    },
+  })
+  assert.equal(res.state.status, 200)
+  // 默认全开（reasoning 默认关），所以 tools/duration/时间/会话被关掉、思考过程被打开，正好能证明真的写回去了
+  assert.equal(captured.content.tools, false)
+  assert.equal(captured.content.duration, false)
+  assert.equal(captured.content.time, false)
+  assert.equal(captured.content.reasoning, true)
+  assert.equal(captured.content.answer, true)
+  // 没提交的字段不能被这次保存抹掉
+  assert.equal(captured.content.project, true)
+})
+
 test('POST /api/save 在缺少 config-editor 时给出可读错误', async () => {
   const { route } = mount()
   const token = tokenFrom((await request(route, { url: PREFIX })).state.body)
@@ -158,7 +183,10 @@ test('config-editor 签名变化时退回直接写 patch 文件', async () => {
     method: 'POST',
     url: `${PREFIX}/api/save`,
     headers: { 'x-feishu-notify-token': token },
-    body: { channels: { feishu: { enabled: true, webhooks: ['https://open.feishu.cn/open-apis/bot/v2/hook/fallback'] } } },
+    body: {
+      channels: { feishu: { enabled: true, webhooks: ['https://open.feishu.cn/open-apis/bot/v2/hook/fallback'] } },
+      content: { project: true, prompt: false, answer: true, tools: false, duration: false, time: true, session: true, reasoning: false },
+    },
   })
   assert.equal(res.state.status, 200)
   assert.equal(res.json().mode, 'patch-file')
@@ -166,6 +194,9 @@ test('config-editor 签名变化时退回直接写 patch 文件', async () => {
   assert.match(text, /preference: dark/)
   assert.match(text, /feishu-notify \(managed by its settings page\)/)
   assert.match(text, /hook\/fallback/)
+  // 细项开关必须落进 YAML：以前这里整体重写受管块，content 会整段消失
+  assert.match(text, /tools: false/)
+  assert.match(text, /duration: false/)
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
