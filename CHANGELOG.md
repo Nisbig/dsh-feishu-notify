@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.30.3] — 2026-11-25
+
+「历史对话」选了第 2 个，卡片上还是第 1 个高亮；新会话标题仍然是英文。
+
+### 修复
+
+- **选择卡的高亮跟着挪**：`pick` 以前只回一个 toast，选择卡本身不重画，蓝色高亮还留在
+  原来那个上，看起来像没切过去。现在回调里带回重画过的选择卡，蓝框落在刚选的那个；
+  卡片加 `update_multi: true` 让飞书允许原地更新。
+- **卡片建出来的会话给中文默认标题**（`飞书 · 11-25 15:32`）：以前 `title` 传空，交给
+  DSH 的起名模型按第一句话生成——「嗯嗯」「好的」这种超短内容常被起成英文
+  （实测索引里有 `Greeting` / `Casual acknowledgement`）。
+- **新增 `改名 新标题` 命令**：用来补之前那些英文标题（`重命名` / `rename` 也认）。
+  要求命令后面带空格，所以「改名的事情怎么办」这种普通句子不会被误判成命令。
+
+### 测试
+
+- 355 tests (was 351)：高亮跟随、卡片建会话的中文标题、改名命令、形似命令不误判。
+
 ## [0.30.2] — 2026-11-25
 
 在分组选择卡上点某个分组，报「新建失败：no-model-anchor」。

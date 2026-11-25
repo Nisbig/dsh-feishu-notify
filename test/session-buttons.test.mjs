@@ -38,7 +38,7 @@ function mockFeishu() {
  * 挂一个插件实例。
  * @param options - allowedUsers（「允许操作的人」白名单）/ withAgent（是否有一个运行中的会话）。
  */
-function mount({ allowedUsers = ['ou_me'], withAgent = true, inbox = { a: [] }, roots, config = {} } = {}) {
+function mount({ allowedUsers = ['ou_me'], withAgent = true, inbox = { a: [] }, roots, config = {}, extraServices = {} } = {}) {
   const list = roots !== undefined
     ? roots
     : (withAgent
@@ -52,7 +52,7 @@ function mount({ allowedUsers = ['ou_me'], withAgent = true, inbox = { a: [] }, 
         : [])
   const webServer = fakeWebServer()
   const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
-  const mounted = fakeCtx({ roots: list, webServer, entry, extraServices: { sessionProjections: { snapshot: () => ({ values: { title: { title: '' } } }) } } })
+  const mounted = fakeCtx({ roots: list, webServer, entry, extraServices: { sessionProjections: { snapshot: () => ({ values: { title: { title: '' } } }) }, ...extraServices } })
   apply(mounted.ctx, {
     channels: { feishu: { enabled: true, useAppBot: true, appId: 'cli_btn', appSecret: 'sec', receiveChatIds: ['oc_dm'] } },
     inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
@@ -365,6 +365,79 @@ test('新开会话：有分组时先弹分组选择卡，选完才建在对应�
   } finally {
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+//#endregion
+
+//#region 选择卡高亮 / 中文标题 / 改名（0.30.3）
+
+test('历史对话：选中第 2 个后，选择卡的高亮要跟着挪过去（不再停在 1）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const roots = [
+      { id: SESSION, status: 'running', session: { id: SESSION }, followup: () => {} },
+      { id: 'session-bbbb2222', status: 'running', session: { id: 'session-bbbb2222' }, followup: () => {} },
+    ]
+    const { callback } = mount({ roots })
+    const res = await post(callback, cardAction({ kind: 'session', action: 'pick', sessionId: 'session-bbbb2222' }))
+    const body = res.json()
+    assert.equal(body.toast.type, 'success')
+    // 回调里要带回更新后的卡片：蓝框（type=primary）必须在刚选的那个上
+    assert.ok(body.card, 'pick 的响应里没有更新卡片')
+    const card = body.card.data
+    const buttons = card.elements.flatMap((element) => element.actions ?? [])
+    const highlighted = buttons.filter((button) => button.type === 'primary').map((button) => button.value.sessionId)
+    assert.deepEqual(highlighted, ['session-bbbb2222'], `高亮还在：${highlighted.join(',')}`)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('新开会话：卡片建出来的会话有中文默认标题（不再是英文自动名）', async () => {
+  const feishu = mockFeishu()
+  const renamed = []
+  try {
+    const { callback } = mount({ extraServices: { sessionTitle: { rename: async (session, title) => { renamed.push({ id: session?.id, title }); return { title } } } } })
+    const res = await post(callback, cardAction({ kind: 'session', action: 'new-here', group: '', sessionId: SESSION }))
+    assert.equal(res.json().toast.type, 'success', `新建失败：${res.json().toast.content}`)
+    assert.equal(renamed.length, 1)
+    assert.match(renamed[0].title, /^飞书 · \d{2}-\d{2} \d{2}:\d{2}$/, `标题不对：${renamed[0].title}`)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('改名：「改名 新标题」把当前会话改名，并进路由清单', async () => {
+  const feishu = mockFeishu()
+  const renamed = []
+  try {
+    const { callback } = mount({ extraServices: { sessionTitle: { rename: async (session, title) => { renamed.push({ id: session?.id, title }); return { title } } } } })
+    const res = await post(callback, textEvent('改名 周报整理'))
+    assert.equal(res.state.status, 200)
+    assert.equal(res.json().renamed, true, `改名没生效：${JSON.stringify(res.json())}`)
+    assert.equal(renamed.length, 1)
+    assert.equal(renamed[0].title, '周报整理')
+    assert.equal(renamed[0].id, SESSION)
+    await waitFor(() => feishu.sent.length >= 1, '回执')
+    const texts = feishu.sent.map((item) => JSON.stringify(item.body.content))
+    assert.ok(texts.some((text) => text.includes('已改名')), `没回执：${texts.join(' | ')}`)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('改名：「改名的事情怎么办」这种普通句子不会被当成命令', async () => {
+  const feishu = mockFeishu()
+  const renamed = []
+  try {
+    const { callback, inbox } = mount({ extraServices: { sessionTitle: { rename: async (session, title) => { renamed.push({ title }); return { title } } } } })
+    const res = await post(callback, textEvent('改名的事情怎么办'))
+    assert.equal(res.json().renamed, undefined)
+    assert.equal(renamed.length, 0, '不该改名')
+    assert.deepEqual(inbox.a, ['改名的事情怎么办'], '应当当普通指令投递')
+  } finally {
     feishu.restore()
   }
 })
