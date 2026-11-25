@@ -4,6 +4,33 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.29.0] — 2026-11-25
+
+通知卡片能点按钮了；超长回答不会再被飞书整条拒收；配置页挡住 DNS rebinding。
+
+### 新增
+
+- **通知卡片底部三个按钮**：`重试` / `继续` / `新开会话`。点一下就能让那个会话重新跑一遍
+  上一条指令、接着干（发一句「继续」），或者在同一个项目目录里新开一个会话。
+  回调走 `card.action.trigger`，长连接就够，不需要公网地址。
+- 权限落在「允许操作的人」白名单（`interactive.allowFromUsers`，为空时回退
+  `inbound.allowedUserIds`）：**名单为空时拒绝**而不是放行——这三个按钮能让本机跑指令。
+- 长连接接收开着就能用这三个按钮，不必为了它们打开「飞书里直接批准」。
+
+### 修复
+
+- **超长内容不再整条被拒收**：`maxChars: 0`（不截断）时一份长日志会超过飞书的消息体积上限，
+  以前飞书直接拒收、用户什么都收不到。现在发送前按 24KB 硬上限收缩正文（先砍「最终回答」，
+  砍没了再砍细节行），追加「已截断」提示，日志里也记一笔。
+- **配置页补 Host 头校验**：只判 `remoteAddress` 是否回环挡不住 DNS rebinding——攻击者域名
+  解析到 127.0.0.1 时，浏览器发来的源地址同样是回环，只有 `Host` 能分辨。现在 Host 必须是
+  `127.0.0.1` / `localhost` / `::1`；没有 Host 头的非浏览器客户端照旧放行。
+
+### 测试
+
+- 343 tests (was 332)：按钮的三个动作、无权限与白名单为空的拒绝、体积截断（含对真实发送体
+  的字节数校验）、Host 头放行与拒绝。
+
 ## [0.28.2] — 2026-11-22
 
 飞书指令不再因为「DSH 刚重启」而要求重发；配置页的「推送内容」开关真的会保存。

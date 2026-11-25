@@ -314,6 +314,20 @@ test('非回环地址一律 403', async () => {
   assert.equal(res.state.status, 403)
 })
 
+test('Host 头不是本机名字时也 403（DNS rebinding 防护）', async () => {
+  const { route } = mount()
+  // 攻击者域名解析到 127.0.0.1：源地址是回环，但 Host 头暴露了它
+  for (const host of ['evil.example.com:57417', 'attacker.test', '192.168.1.9:57417']) {
+    const res = await request(route, { url: PREFIX, headers: { host } })
+    assert.equal(res.state.status, 403, `Host=${host} 应当被拒`)
+  }
+  // 本机名字照常放行
+  for (const host of ['127.0.0.1:57417', 'localhost:57417', '[::1]:57417']) {
+    const res = await request(route, { url: `${PREFIX}/api/state`, headers: { host } })
+    assert.equal(res.state.status, 200, `Host=${host} 应当放行`)
+  }
+})
+
 test('带代理/隧道头的请求被拒绝（配置页不能经隧道访问）', async () => {
   const { route } = mount()
   for (const header of ['x-forwarded-for', 'cf-connecting-ip', 'x-real-ip']) {

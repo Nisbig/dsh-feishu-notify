@@ -289,3 +289,89 @@ test('dispatch：only 只发指定渠道', async () => {
   assert.equal(sent[0].channel, 'wecom')
   assert.equal(calls.length, 1)
 })
+
+//#region 体积上限与卡片按钮（0.29.0）
+
+/** 造一份超长通知：正文 8 万字，模拟「不截断」时把整份日志塞进卡片。 */
+function hugeSummary() {
+  const info = describe({
+    reasonKind: 'completed',
+    state: {
+      sessionId: 'session-1',
+      sessionStart: 1000,
+      turnStart: 1000,
+      tools: 2,
+      lastUser: '把构建日志整理一下',
+      lastAssistant: 'error TS2345: 类型不匹配\n'.repeat(3000),
+      cwd: 'D:\\work\\demo',
+    },
+    endTime: 43000,
+    startedAt: 1000,
+    maxChars: 0,
+  })
+  return summarize(info)
+}
+
+test('飞书：正文超长时按体积上限截断，保证这条消息能发出去', () => {
+  const summary = hugeSummary()
+  assert.ok(summary.body.length > 40000, `样例正文不够长：${summary.body.length}`)
+
+  const fitted = feishu.fitPayload(summary, 'card', 8000)
+  assert.equal(fitted.truncated, true)
+  const size = Buffer.byteLength(JSON.stringify(fitted.payload), 'utf8')
+  assert.ok(size <= 8000, `截断后仍有 ${size} 字节，仍然会被飞书拒收`)
+
+  const flat = JSON.stringify(fitted.payload)
+  assert.match(flat, /已截断/, '要告诉用户内容被截断了')
+  assert.match(flat, /DSH/, '标题不能丢')
+})
+
+test('飞书：没超限的内容原样发送，不加截断提示', () => {
+  const fitted = feishu.fitPayload(turnSummary(), 'card', feishu.MAX_PAYLOAD_BYTES)
+  assert.equal(fitted.truncated, false)
+  assert.equal(JSON.stringify(fitted.payload).includes('已截断'), false)
+})
+
+test('飞书：卡片底部按钮按 actions 渲染，纯文本模式不渲染', () => {
+  const actions = [
+    { text: '重试', value: { kind: 'session', action: 'retry', sessionId: 'session-1' } },
+    { text: '继续', type: 'primary', value: { kind: 'session', action: 'continue', sessionId: 'session-1' } },
+    { text: '新开会话', value: { kind: 'session', action: 'new', sessionId: 'session-1' } },
+  ]
+  const card = feishu.payload({ ...turnSummary(), actions }, 'card')
+  const actionElement = card.card.elements.find((element) => element.tag === 'action')
+  assert.ok(actionElement, '卡片里没有按钮行')
+  assert.deepEqual(actionElement.actions.map((button) => button.text.content), ['重试', '继续', '新开会话'])
+  assert.equal(actionElement.actions[1].type, 'primary')
+  assert.deepEqual(actionElement.actions[0].value, { kind: 'session', action: 'retry', sessionId: 'session-1' })
+
+  const text = feishu.payload({ ...turnSummary(), actions }, 'text')
+  assert.equal(text.msg_type, 'text')
+  assert.equal(String(text.content.text).includes('新开会话'), false, '纯文本消息不支持按钮')
+})
+
+test('飞书：应用机器人发送也会截断，并在结果里标记', async () => {
+  const calls = []
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init })
+    if (String(url).includes('tenant_access_token')) {
+      return { ok: true, status: 200, json: async () => ({ code: 0, tenant_access_token: 't-1', expire: 7200 }) }
+    }
+    return { ok: true, status: 200, json: async () => ({ code: 0, data: { message_id: 'om_huge' } }) }
+  }
+  const results = await feishu.deliver(
+    { useAppBot: true, appId: 'cli_x', appSecret: 's', receiveChatIds: ['oc_1'] },
+    hugeSummary(),
+    { style: 'card', timeoutMs: 3000, fetchImpl },
+  )
+  assert.equal(results.length, 1)
+  assert.equal(results[0].ok, true)
+  assert.equal(results[0].truncated, true)
+  const sentBody = JSON.parse(calls[calls.length - 1].init.body)
+  assert.ok(
+    Buffer.byteLength(sentBody.content, 'utf8') <= feishu.MAX_PAYLOAD_BYTES,
+    `实际发出去的 content 有 ${Buffer.byteLength(sentBody.content, 'utf8')} 字节`,
+  )
+})
+
+//#endregion
