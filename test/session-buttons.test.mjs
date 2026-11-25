@@ -926,3 +926,72 @@ test('帮助：把所有指令都列出来（归档/恢复/改名/分组/新建@
 })
 
 //#endregion
+
+//#region 历史对话只列 GUI 里真实存在的会话（0.32.3）
+
+test('历史对话：只列工作区登记过的会话，孤儿索引文件不出现', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-roster-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    const indexDir = path.join(homeDir, 'storages', 'session_projcache', 'sessions')
+    fs.mkdirSync(indexDir, { recursive: true })
+    const writeSession = (id, title) => fs.writeFileSync(path.join(indexDir, `${id}.json`), JSON.stringify({
+      record: {
+        identity: { cwd: 'D:\\DSHdata\\x', createdAt: 1000 },
+        rows: { title: { val: title }, modelSelection: { val: { lastUsed: { provider: 'deepseek-official', model: 'deepseek-flash' } } } },
+      },
+    }), 'utf8')
+    // 两个是真实会话，三个是孤儿（旧工作区/临时目录留下的）
+    writeSession('session-real1111', '真实一')
+    writeSession('session-real2222', '真实二')
+    for (const orphan of ['session-orphan1', 'session-orphan2', 'session-orphan3']) writeSession(orphan, '孤儿')
+
+    const registry = {
+      list: () => [
+        { id: 'w1', title: '日常', path: 'D:\\DSHdata\\日常', sessionIds: ['session-real1111', 'session-real2222'], attachSession: async () => {} },
+      ],
+      get: () => undefined,
+      archivedSessionIds: [],
+    }
+    const { callback } = mount({ roots: [], extraServices: { workspaceRegistry: registry } })
+    const res = await post(callback, cardAction({ kind: 'session', action: 'history', sessionId: 'session-real1111' }))
+    assert.equal(res.json().toast.type, 'success')
+    const card = feishu.sent.map((item) => JSON.parse(String(item.body.content))).find((item) => JSON.stringify(item).includes('历史对话'))
+    assert.ok(card, '没发选择卡')
+    const buttons = card.elements.flatMap((element) => element.actions ?? [])
+    const ids = buttons.map((button) => button.value.sessionId).sort()
+    assert.deepEqual(ids, ['session-real1111', 'session-real2222'], `列出来的不对：${ids.join(',')}`)
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+test('历史对话：拿不到工作区登记表时退回老逻辑（不能让列表空着）', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-roster2-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    const indexDir = path.join(homeDir, 'storages', 'session_projcache', 'sessions')
+    fs.mkdirSync(indexDir, { recursive: true })
+    fs.writeFileSync(path.join(indexDir, 'session-solo1.json'), JSON.stringify({
+      record: { identity: { cwd: 'D:\\p', createdAt: 1 }, rows: { title: { val: '只有一个' } } },
+    }), 'utf8')
+    const { callback } = mount({ roots: [], extraServices: {} })
+    await post(callback, cardAction({ kind: 'session', action: 'history', sessionId: '' }))
+    const card = feishu.sent.map((item) => JSON.parse(String(item.body.content))).find((item) => JSON.stringify(item).includes('历史对话'))
+    assert.ok(card, '没发选择卡')
+    const buttons = card.elements.flatMap((element) => element.actions ?? [])
+    assert.deepEqual(buttons.map((button) => button.value.sessionId), ['session-solo1'])
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+//#endregion

@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.32.3] — 2026-11-25
+
+「历史对话」列了 8 个，但侧栏里只有 2～3 个会话，而且好几个显示成一串 session id。
+
+### 修复
+
+- **只列 GUI 里真实存在的会话**：以前直接扫 `session_projcache/sessions` 目录（只排除归档），
+  而那里还留着**已删工作区 / 临时目录**的孤儿文件——实测 15 个索引文件里只有 3 个在侧栏
+  可见，于是 15 − 7（归档）= 8 全被列了出来。现在先取
+  `workspaceRegistry.list()` 里各工作区登记的 `sessionIds`（去掉归档的）+ 运行中的会话，
+  再拿它过滤索引结果；拿不到工作区登记表时才退回老逻辑（宁可多列，也别让列表空着）。
+- 配置页的「会话」下拉同样按这个规则过滤。
+- **没标题的会话不再甩 id**：选择卡里显示成「未命名 · 91f7」，不再是 `session-cb4efd8f…`。
+- 顺手修掉我上一版引入的一个雷：`workspaceInfo().archived` 是 `Set`，我当数组用了
+  （`.map` 直接抛错，导致 `/api/state` 500）。
+
+### 测试
+
+- 377 tests (was 375)：孤儿索引文件不进列表、拿不到工作区登记表时退回老逻辑。
+
 ## [0.32.2] — 2026-11-25
 
 新建分组要在表单里填绝对路径，填个名字就报「不是绝对路径」。
