@@ -74,14 +74,14 @@ function cardAction(value, { openId = 'ou_me', chatId = 'oc_dm' } = {}) {
 }
 
 /** 造一次「新开会话」表单提交事件。 */
-function formSubmit({ title = '', group = '', dir = '', sessionId = SESSION } = {}) {
+function formSubmit({ title = '', group = '', dir = '', sessionId = SESSION, cardId = '' } = {}) {
   return {
     schema: '2.0',
     header: { event_type: 'card.action.trigger', token: 'tok' },
     event: {
       operator: { open_id: 'ou_me' },
       action: {
-        name: `submit:${sessionId}`,
+        name: `submit:${sessionId}${cardId === '' ? '' : `:${cardId}`}`,
         tag: 'button',
         form_value: {
           [`title:${sessionId}`]: title,
@@ -698,6 +698,72 @@ test('表单：选了已有分组、目录框却填了东西 → 忽略目录，
   } finally {
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+//#endregion
+
+//#region 防重复点击（0.31.2）
+
+test('防重复：同一条通知的「继续」点两次，只执行一次', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mount()
+    const action = { kind: 'session', action: 'continue', sessionId: SESSION, cardId: 'card-1' }
+    const first = await post(callback, cardAction(action))
+    assert.equal(first.json().toast.type, 'success')
+    const second = await post(callback, cardAction(action))
+    assert.equal(second.json().toast.type, 'info')
+    assert.match(second.json().toast.content, /已经点过了/)
+    assert.deepEqual(inbox.a, ['继续'], '只该投递一次')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('防重复：不同按钮互不影响（继续点过，重试还能点）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { mounted, callback, inbox } = mount()
+    rememberPrompt(mounted, '帮我看下日志')
+    await post(callback, cardAction({ kind: 'session', action: 'continue', sessionId: SESSION, cardId: 'card-2' }))
+    const retry = await post(callback, cardAction({ kind: 'session', action: 'retry', sessionId: SESSION, cardId: 'card-2' }))
+    assert.equal(retry.json().toast.type, 'success')
+    assert.deepEqual(inbox.a, ['继续', '帮我看下日志'])
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('防重复：老的卡片（没有 cardId）不受影响，仍可重复点', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback, inbox } = mount()
+    const action = { kind: 'session', action: 'continue', sessionId: SESSION }
+    await post(callback, cardAction(action))
+    await post(callback, cardAction(action))
+    assert.deepEqual(inbox.a, ['继续', '继续'], '没有 cardId 时不能拦（兼容老卡片）')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('防重复：表单提交成功后换成结果卡，再提交同一张表单不会建第二个会话', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { mounted, callback } = mount()
+    await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION, cardId: 'form-1' }))
+    const first = await post(callback, formSubmit({ title: '只建一个', cardId: 'form-1' }))
+    assert.equal(first.json().toast.type, 'success', `新建失败：${first.json().toast.content}`)
+    assert.ok(first.json().card, '成功后应当返回替换用的结果卡')
+    assert.match(JSON.stringify(first.json().card.data), /已创建/)
+
+    const second = await post(callback, formSubmit({ title: '只建一个', cardId: 'form-1' }))
+    assert.equal(second.json().toast.type, 'info')
+    assert.match(second.json().toast.content, /已经提交过/)
+    assert.equal(mounted.created.length, 1, '不该建出第二个会话')
+  } finally {
     feishu.restore()
   }
 })
