@@ -649,29 +649,46 @@ test('「分组 不存在」给出可操作提示，不乱挂', async () => {
 
 //#region 表单校验（0.31.1）
 
-test('表单：选「新建分组」但目录填的不是绝对路径 → 明确提示，不建也不炸', async () => {
+test('表单：新建分组只填名字 → 自动建在当前项目的同级目录下', async () => {
   const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-name-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
   try {
-    const { mounted, callback } = mount()
+    const projectDir = path.join(homeDir, '个人项目')
+    fs.mkdirSync(projectDir, { recursive: true })
+    const createdDirs = []
+    const registry = {
+      resolveByPath: async () => undefined,
+      create: async (dir) => { createdDirs.push(dir); return { id: 'w-name', title: '周报', path: dir, attachSession: async () => {} } },
+      get: (id) => (id === 'w-name' ? { id: 'w-name', title: '周报', path: createdDirs[0], attachSession: async () => {} } : undefined),
+      list: () => [],
+    }
+    const { mounted, callback } = mount({
+      extraServices: { workspaceRegistry: registry, fs: { processPath: () => projectDir } },
+    })
     await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
-    const res = await post(callback, formSubmit({ title: '啊', group: '__new__', dir: '是的' }))
-    const body = res.json()
-    assert.equal(body.toast.type, 'error')
-    assert.match(body.toast.content, /不是绝对路径/)
-    assert.equal(mounted.created.length, 0, '不该建会话')
+    const res = await post(callback, formSubmit({ title: '周报会话', group: '__new__', dir: '周报' }))
+    assert.equal(res.json().toast.type, 'success', `新建失败：${res.json().toast.content}`)
+    const expected = path.join(homeDir, '周报')
+    assert.deepEqual(createdDirs, [expected], '应当在项目的同级目录下建分组')
+    assert.ok(fs.existsSync(expected), '目录应当真的建出来')
+    assert.equal(mounted.created[0].options.meta.cwd, expected)
   } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
     feishu.restore()
   }
 })
 
-test('表单：选「新建分组」但目录留空 → 提示要填路径', async () => {
+test('表单：选「新建分组」但名字留空 → 提示填个名字', async () => {
   const feishu = mockFeishu()
   try {
     const { mounted, callback } = mount()
     await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
     const res = await post(callback, formSubmit({ group: '__new__', dir: '' }))
     assert.equal(res.json().toast.type, 'error')
-    assert.match(res.json().toast.content, /绝对路径/)
+    assert.match(res.json().toast.content, /填个名字/)
     assert.equal(mounted.created.length, 0)
   } finally {
     feishu.restore()

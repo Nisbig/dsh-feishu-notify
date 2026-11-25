@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.32.2] — 2026-11-25
+
+新建分组要在表单里填绝对路径，填个名字就报「不是绝对路径」。
+
+### 修复
+
+- **分组只填名字就行**：实测日志 `{group:"__new__", dir:"新建"}` —— 用户想新建一个叫「新建」
+  的分组，却被要求填 `D:\...`。现在填名字会自动建在**当前项目的同级目录**下
+  （`D:\DSHdata\个人项目` → `D:\DSHdata\新建`），和 DSH 自己的工作区摆放习惯一致；
+  填绝对路径照样按你写的来。
+- **目录先建出来**：`ensureWorkspace()` 现在会先 `mkdirSync(recursive)`，避免宿主因为
+  路径不存在而拒绝建工作区。
+- 名字里的非法字符（`/ \ : * ? " < > |`）会被替换成 `-`，不会再建出奇怪目录。
+- 表单第三个框的提示改成「新分组名（填名字即可，如 周报；也可填绝对路径）」；
+  留空时的提示也改成「填个名字就行」。
+
+### 测试
+
+- 375 tests（数量不变，改了语义）：填名字会在项目同级建目录并挂上、名字留空给出人话提示。
+
 ## [0.32.1] — 2026-11-25
 
 通知卡片加了「归档」按钮；「帮助」把全部指令列全。
