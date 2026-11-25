@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.30.2] — 2026-11-25
+
+在分组选择卡上点某个分组，报「新建失败：no-model-anchor」。
+
+### 修复
+
+- **分组选择卡的按钮没带会话 id**：`workspacePickerCard()` 生成 `value` 时漏了 `sessionId`，
+  于是点下去时没有参照会话可以借模型，直接落到 `no-model-anchor`（实测日志：
+  `{"action":"new-here","group":"日常","kind":"session"}`）。现在每个分组按钮都带上它。
+- **再补一层兜底**：即便按钮里一个会话 id 都没有（比如点的是很旧的一张卡片），也会从
+  会话索引里找最近一个「有模型记录」的会话，借它的模型和项目目录来建会话；只有磁盘上
+  一个会话都没有时才报错。
+- 用例改成**点选择卡里真实的那个按钮**（不再手搓 value），并在断言里直接盯
+  `value.sessionId`——把修复回退掉时这条会红，已验证。
+
+### 测试
+
+- 351 tests（数量不变，改的是测试强度）
+
 ## [0.30.1] — 2026-11-25
 
 `cardButtons` 没写进 `/api/state`：关掉开关后重开配置页，勾选框又显示成"开"。

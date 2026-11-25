@@ -350,10 +350,15 @@ test('新开会话：有分组时先弹分组选择卡，选完才建在对应�
     assert.equal(opened.json().toast.type, 'success')
     assert.equal(mounted.created.length, 0, '还没选分组就不该建会话')
     const cards = cardMessages(feishu.sent)
-    assert.ok(cards.some((text) => text.includes('"action":"new-here"')), '没发分组选择卡')
+    const picker = cards.map((text) => JSON.parse(text)).find((card) => JSON.stringify(card).includes('"action":"new-here"'))
+    assert.ok(picker, '没发分组选择卡')
 
-    // 第二步：选了「灵畿」→ 建在该工作区目录
-    const picked = await post(callback, cardAction({ kind: 'session', action: 'new-here', group: '灵畿', sessionId: SESSION }))
+    // 第二步：点选择卡里**真实那一个按钮**（不是手搓的 value）——这样按钮漏字段会被抓到
+    const buttons = picker.elements.flatMap((element) => element.actions ?? [])
+    const target = buttons.find((button) => button.text?.content === '灵畿')
+    assert.ok(target, `分组选择卡里没有「灵畿」按钮：${buttons.map((button) => button.text?.content).join('/')}`)
+    assert.equal(target.value.sessionId, SESSION, '分组按钮必须带着会话 id，否则借不到模型')
+    const picked = await post(callback, cardAction(target.value))
     assert.equal(picked.json().toast.type, 'success', `新建失败：${picked.json().toast.content}`)
     assert.equal(mounted.created.length, 1)
     assert.equal(mounted.created[0].options.meta.cwd, 'D:\\proj\\灵畿')
