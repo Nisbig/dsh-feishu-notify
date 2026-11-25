@@ -38,23 +38,26 @@ function mockFeishu() {
  * 挂一个插件实例。
  * @param options - allowedUsers（「允许操作的人」白名单）/ withAgent（是否有一个运行中的会话）。
  */
-function mount({ allowedUsers = ['ou_me'], withAgent = true, inbox = { a: [] } } = {}) {
-  const roots = withAgent
-    ? [{
-        id: SESSION,
-        status: 'running',
-        session: { id: SESSION },
-        options: { provider: 'deepseek-official', model: 'deepseek-flash' },
-        followup: (message) => inbox.a.push(message.content?.[0]?.text ?? ''),
-      }]
-    : []
+function mount({ allowedUsers = ['ou_me'], withAgent = true, inbox = { a: [] }, roots, config = {} } = {}) {
+  const list = roots !== undefined
+    ? roots
+    : (withAgent
+        ? [{
+            id: SESSION,
+            status: 'running',
+            session: { id: SESSION },
+            options: { provider: 'deepseek-official', model: 'deepseek-flash' },
+            followup: (message) => inbox.a.push(message.content?.[0]?.text ?? ''),
+          }]
+        : [])
   const webServer = fakeWebServer()
   const entry = { options: { id: 'feishu-notify', name: 'dsh-feishu-notify', config: {} }, fiber: { state: 2 } }
-  const mounted = fakeCtx({ roots, webServer, entry, extraServices: { sessionProjections: { snapshot: () => ({ values: { title: { title: '' } } }) } } })
+  const mounted = fakeCtx({ roots: list, webServer, entry, extraServices: { sessionProjections: { snapshot: () => ({ values: { title: { title: '' } } }) } } })
   apply(mounted.ctx, {
     channels: { feishu: { enabled: true, useAppBot: true, appId: 'cli_btn', appSecret: 'sec', receiveChatIds: ['oc_dm'] } },
     inbound: { enabled: true, dryRun: false, requirePrefix: false, allowedChatIds: ['oc_dm'], allowedUserIds: ['ou_me'] },
     interactive: { enabled: true, timeoutMs: 60_000, cardTransport: 'webhook', allowFromUsers: allowedUsers },
+    ...config,
   })
   const callback = webServer.routes.find((item) => item.path === CALLBACK)
   assert.ok(callback, '回调路由未注册')
@@ -67,6 +70,18 @@ function cardAction(value, { openId = 'ou_me', chatId = 'oc_dm' } = {}) {
     schema: '2.0',
     header: { event_type: 'card.action.trigger', token: 'tok' },
     event: { operator: { open_id: openId }, action: { value }, context: { open_chat_id: chatId } },
+  }
+}
+
+/** 造一条飞书私聊文本消息事件（用来验证"切过去之后普通消息发给谁"）。 */
+function textEvent(text) {
+  return {
+    schema: '2.0',
+    header: { event_type: 'im.message.receive_v1', token: 'tok' },
+    event: {
+      sender: { sender_id: { open_id: 'ou_me' } },
+      message: { chat_id: 'oc_dm', chat_type: 'p2p', message_id: 'om_1', content: JSON.stringify({ text }), mentions: [] },
+    },
   }
 }
 
@@ -234,3 +249,119 @@ test('按钮：白名单为空时拒绝（不是放行）', async () => {
     feishu.restore()
   }
 })
+//#region 开关 / 历史对话 / 分组（0.30.0）
+
+/** 取"发出去的卡片"里指定关键字的出现次数。 */
+function cardMessages(sent) {
+  return sent.filter((item) => item.body?.msg_type === 'interactive').map((item) => String(item.body.content))
+}
+
+test('开关：cardButtons=false 时通知卡片不带按钮', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { mounted } = mount({ config: { cardButtons: false } })
+    const session = { id: SESSION, session: { id: SESSION } }
+    mounted.emit(session, { type: 'turn/start', time: 1000, data: { turn: 1 } })
+    mounted.emit(session, { type: 'turn/end', time: 3000, data: { turn: 1, reason: { kind: 'completed' } } })
+    await waitFor(() => feishu.sent.length >= 1, '通知')
+    const content = String(feishu.sent[0].body.content)
+    assert.equal(content.includes('"tag":"button"'), false, '关掉开关后不该有按钮')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('开关：默认（不配置）通知卡片带按钮', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { mounted } = mount()
+    const session = { id: SESSION, session: { id: SESSION } }
+    mounted.emit(session, { type: 'turn/start', time: 1000, data: { turn: 1 } })
+    mounted.emit(session, { type: 'turn/end', time: 3000, data: { turn: 1, reason: { kind: 'completed' } } })
+    await waitFor(() => feishu.sent.length >= 1, '通知')
+    const content = String(feishu.sent[0].body.content)
+    assert.match(content, /"tag":"button"/)
+    assert.match(content, /历史对话/)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('历史对话：点按钮会另发一张会话选择卡（不覆盖原通知）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mount()
+    const res = await post(callback, cardAction({ kind: 'session', action: 'history', sessionId: SESSION }))
+    assert.equal(res.json().toast.type, 'success')
+    await waitFor(() => cardMessages(feishu.sent).length >= 1, '选择卡')
+    const cards = cardMessages(feishu.sent)
+    assert.ok(cards.some((text) => text.includes('"action":"pick"')), `没发选择卡：${cards.join(' | ').slice(0, 200)}`)
+    assert.ok(cards.some((text) => text.includes(SESSION)), '选择卡里应当有这个会话')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('历史对话：选中一个就切过去，之后普通消息发给它', async () => {
+  const feishu = mockFeishu()
+  try {
+    const inbox = { a: [], b: [] }
+    const roots = [
+      { id: SESSION, status: 'running', session: { id: SESSION }, followup: (m) => inbox.a.push(m.content?.[0]?.text ?? '') },
+      { id: 'session-bbbb2222', status: 'running', session: { id: 'session-bbbb2222' }, followup: (m) => inbox.b.push(m.content?.[0]?.text ?? '') },
+    ]
+    const { callback } = mount({ roots })
+    const picked = await post(callback, cardAction({ kind: 'session', action: 'pick', sessionId: 'session-bbbb2222' }))
+    assert.equal(picked.json().toast.type, 'success', `切换失败：${picked.json().toast.content}`)
+
+    // 之后发一句普通指令，应当落到刚选的会话
+    const sent = await post(callback, textEvent('帮我看下构建日志'))
+    assert.equal(sent.json().accepted, true, `没接住：${JSON.stringify(sent.json())}`)
+    assert.deepEqual(inbox.b, ['帮我看下构建日志'])
+    assert.deepEqual(inbox.a, [])
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('新开会话：有分组时先弹分组选择卡，选完才建在对应目录', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-group-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    fs.mkdirSync(path.join(homeDir, 'storages'), { recursive: true })
+    fs.writeFileSync(path.join(homeDir, 'storages', 'workspace.json'), JSON.stringify({
+      global: { archivedSessionIds: [] },
+      tables: { workspaces: { w1: { path: 'D:\\proj\\灵畿', title: '灵畿', sessionIds: [] } } },
+    }), 'utf8')
+    const indexDir = path.join(homeDir, 'storages', 'session_projcache', 'sessions')
+    fs.mkdirSync(indexDir, { recursive: true })
+    fs.writeFileSync(path.join(indexDir, `${SESSION}.json`), JSON.stringify({
+      record: {
+        identity: { cwd: 'D:\\proj\\app', createdAt: 1000 },
+        rows: { title: { val: '飞书' }, modelSelection: { val: { lastUsed: { provider: 'deepseek-official', model: 'deepseek-flash' } } } },
+      },
+    }), 'utf8')
+
+    const { mounted, callback } = mount({ withAgent: false })
+    // 第一步：点「新开会话」→ 应当先给分组选择卡，不直接建
+    const opened = await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
+    assert.equal(opened.json().toast.type, 'success')
+    assert.equal(mounted.created.length, 0, '还没选分组就不该建会话')
+    const cards = cardMessages(feishu.sent)
+    assert.ok(cards.some((text) => text.includes('"action":"new-here"')), '没发分组选择卡')
+
+    // 第二步：选了「灵畿」→ 建在该工作区目录
+    const picked = await post(callback, cardAction({ kind: 'session', action: 'new-here', group: '灵畿', sessionId: SESSION }))
+    assert.equal(picked.json().toast.type, 'success', `新建失败：${picked.json().toast.content}`)
+    assert.equal(mounted.created.length, 1)
+    assert.equal(mounted.created[0].options.meta.cwd, 'D:\\proj\\灵畿')
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+//#endregion

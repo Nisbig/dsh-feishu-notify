@@ -38,6 +38,7 @@ const GLOBAL_NOTES = {
   notifyUserQuestions: 'Agent 调 `ask_user_question` 时推 `❓ 等待你回答`',
   notifyGoalBlocked: '目标进入 `blocked` 时推 `⛔ 目标受阻`',
   notifySubagents: '是否也通知子 agent 的轮次',
+  cardButtons: '通知卡片底部是否带按钮（重试 / 继续 / 历史对话 / 新开会话）；关掉 = 纯通知卡片',
   minDurationMs: '短于该毫秒数的轮次不推送',
   actionGraceMs: '「需要你处理」的宽限期：这么快就有结果就不再打扰',
   format: '`card` 富文本 / `text` 纯文本',

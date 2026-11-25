@@ -114,6 +114,7 @@
 | `notifyUserQuestions` | `true` | Agent 调 `ask_user_question` 时推 `❓ 等待你回答` |  |
 | `notifyGoalBlocked` | `false` | 目标进入 `blocked` 时推 `⛔ 目标受阻` |  |
 | `notifySubagents` | `false` | 是否也通知子 agent 的轮次 |  |
+| `cardButtons` | `true` | 通知卡片底部是否带按钮（重试 / 继续 / 历史对话 / 新开会话）；关掉 = 纯通知卡片 |  |
 | `minDurationMs` | `0` | 短于该毫秒数的轮次不推送 | `DSH_NOTIFY_MIN_DURATION_MS` |
 | `actionGraceMs` | `1200` | 「需要你处理」的宽限期：这么快就有结果就不再打扰 | `DSH_NOTIFY_ACTION_GRACE_MS` |
 | `format` | `card` | `card` 富文本 / `text` 纯文本 | `DSH_NOTIFY_FORMAT` |

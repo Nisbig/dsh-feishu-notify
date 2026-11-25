@@ -140,10 +140,13 @@ test('POST /api/save 会把「推送内容」细项一起写回（曾经保存�
     headers: { 'x-feishu-notify-token': token },
     body: {
       channels: { feishu: { enabled: true, webhooks: [FEISHU_HOOK] } },
+      cardButtons: false,
       content: { project: true, prompt: true, answer: true, tools: false, duration: false, time: false, session: false, reasoning: true },
     },
   })
   assert.equal(res.state.status, 200)
+  // 卡片按钮总开关也要跟着写回
+  assert.equal(captured.cardButtons, false)
   // 默认全开（reasoning 默认关），所以 tools/duration/时间/会话被关掉、思考过程被打开，正好能证明真的写回去了
   assert.equal(captured.content.tools, false)
   assert.equal(captured.content.duration, false)
