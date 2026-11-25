@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.30.4] — 2026-11-25
+
+卡片建完会话后发的第一句话跑进了**旧会话**；新会话标题停在「飞书 · 16:00」这种默认样式。
+
+### 修复
+
+- **新建后就切换当前目标**：`createSession()` 建完只更新了路由清单，没有改
+  `lastRoutedSessionId`，于是下一句普通消息仍然发给上一个会话（实测日志：16:00:21 建好
+  `session-5aa9d9cc…`，16:00:29 那句「哈哈」发给了 `session-498e5d3f…`，新会话首句为空）。
+  现在建完立刻成为当前目标。
+- **第一句话就是标题**：新建的空会话会把第一句用户消息直接当标题（截断 24 字，中文原文），
+  不再留给 DSH 的起名模型 —— 它对「嗯嗯」「好的」这种内容会起成英文。想换发 `改名 新标题`。
+- 「新开会话」的分组卡文案改成实际行为（"建完它就成为当前目标，第一句话会直接进去并成为标题"）。
+
+### 测试
+
+- 357 tests (was 355)：新建后第一句进新会话（旧会话收不到）、第一句当标题。
+
 ## [0.30.3] — 2026-11-25
 
 「历史对话」选了第 2 个，卡片上还是第 1 个高亮；新会话标题仍然是英文。

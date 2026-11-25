@@ -443,3 +443,52 @@ test('改名：「改名的事情怎么办」这种普通句子不会被当成�
 })
 
 //#endregion
+
+//#region 新建后切换目标 + 第一句当标题（0.30.4）
+
+test('新建会话后它立刻成为当前目标：下一句普通消息进新会话', async () => {
+  const feishu = mockFeishu()
+  try {
+    const inbox = { old: [], fresh: [] }
+    const roots = [{ id: SESSION, status: 'running', session: { id: SESSION }, options: { provider: 'deepseek-official', model: 'deepseek-flash' }, followup: (m) => inbox.old.push(m.content?.[0]?.text ?? '') }]
+    const { mounted, callback } = mount({ roots })
+    // 卡片新建（不带内容）
+    const created = await post(callback, cardAction({ kind: 'session', action: 'new-here', group: '', sessionId: SESSION }))
+    assert.equal(created.json().toast.type, 'success', `新建失败：${created.json().toast.content}`)
+    const newAgent = mounted.created[0].agent
+    newAgent.followup = (m) => inbox.fresh.push(m.content?.[0]?.text ?? '')
+
+    // 紧接着发一句普通消息：必须落到新会话
+    const sent = await post(callback, textEvent('哈哈'))
+    assert.equal(sent.json().accepted, true)
+    assert.deepEqual(inbox.fresh, ['哈哈'], '新会话没收到第一句')
+    assert.deepEqual(inbox.old, [], '不该再发给旧会话')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('新建的空会话拿到第一句话后，标题就是那句话（中文原文，不用模型起名）', async () => {
+  const feishu = mockFeishu()
+  const renamed = []
+  try {
+    const { mounted, callback } = mount({ extraServices: { sessionTitle: { rename: async (session, title) => { renamed.push({ id: session?.id, title }); return { title } } } } })
+    const created = await post(callback, cardAction({ kind: 'session', action: 'new-here', group: '', sessionId: SESSION }))
+    assert.equal(created.json().toast.type, 'success')
+    const newId = mounted.created[0].id
+
+    // 模拟宿主把第一句话推下来
+    mounted.emit({ id: newId, session: { id: newId } }, {
+      type: 'user/message',
+      time: 2000,
+      data: { content: [{ type: 'text', text: '整理本周周报' }], source: { kind: 'user' } },
+    })
+    await waitFor(() => renamed.some((item) => item.id === newId), '按第一句改名')
+    const final = renamed.filter((item) => item.id === newId).pop()
+    assert.equal(final.title, '整理本周周报')
+  } finally {
+    feishu.restore()
+  }
+})
+
+//#endregion
