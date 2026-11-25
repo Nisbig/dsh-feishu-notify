@@ -6,6 +6,9 @@
  */
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { apply } from '../lib/index.js'
 import { fakeCtx, fakeWebServer, fakeRequest, fakeResponse, waitFor, closeAllServers } from './helpers.mjs'
 
@@ -143,6 +146,38 @@ test('按钮：新开会话走 agents.create，带上当前项目目录和模型
     // 不投任何内容：新会话建好，等用户在飞书里发第一条
     assert.deepEqual(mounted.createdInbox, [])
   } finally {
+    feishu.restore()
+  }
+})
+
+test('按钮：重启后没有运行中的会话，新开会话也能借到模型（实测踩过 no-model-anchor）', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-new-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    // 磁盘上有个历史会话：模型和项目目录都在里面
+    const indexDir = path.join(homeDir, 'storages', 'session_projcache', 'sessions')
+    fs.mkdirSync(indexDir, { recursive: true })
+    fs.writeFileSync(path.join(indexDir, `${SESSION}.json`), JSON.stringify({
+      record: {
+        identity: { cwd: 'D:\\proj\\app', createdAt: 1000 },
+        rows: {
+          title: { val: '飞书' },
+          modelSelection: { val: { lastUsed: { provider: 'deepseek-official', model: 'deepseek-flash' } } },
+        },
+      },
+    }), 'utf8')
+
+    const { mounted, callback } = mount({ withAgent: false })
+    const res = await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
+    assert.equal(res.json().toast.type, 'success', `新建失败：${res.json().toast.content}`)
+    assert.equal(mounted.created.length, 1)
+    assert.equal(mounted.created[0].options.agentOptions.model, 'deepseek-flash', '应当从索引里借到模型')
+    assert.equal(mounted.created[0].options.meta.cwd, 'D:\\proj\\app', '应当沿用那个会话的项目目录')
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
     feishu.restore()
   }
 })

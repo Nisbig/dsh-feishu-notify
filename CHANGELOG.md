@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.29.2] — 2026-11-25
+
+卡片上的「新开会话」在 DSH 刚重启时会失败（`no-model-anchor`）。
+
+### 修复
+
+- **没有运行中的会话时也能新建**：`createSession()` 原先必须借一个活 agent 的模型配置，
+  DSH 重启后窗口里没开会话时 `agents.roots()` 是空的 → 点「新开会话」拿到
+  `新建失败：no-model-anchor`。现在多了一条路：用发起按钮的那个会话
+  （`hintSessionId`）去会话索引里取模型和项目目录，跟「重试 / 继续」一样不依赖活会话。
+- 补一条用例：真实复现（`roots` 为空 + 磁盘上有历史会话），断言新会话带上了
+  索引里的模型和目录。
+
+### 测试
+
+- 345 tests (was 344)
+
 ## [0.29.1] — 2026-11-25
 
 0.29.0 的卡片按钮在飞书里看不到：`summarize()` 重新组装对象时把 `actions` 丢了。
