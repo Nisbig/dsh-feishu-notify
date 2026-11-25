@@ -995,3 +995,37 @@ test('历史对话：拿不到工作区登记表时退回老逻辑（不能让�
 })
 
 //#endregion
+
+test('历史对话：登记在工作区但一个字没聊的空会话也不列（GUI 也不显示它）', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-empty-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    const indexDir = path.join(homeDir, 'storages', 'session_projcache', 'sessions')
+    fs.mkdirSync(indexDir, { recursive: true })
+    const write = (id, rows) => fs.writeFileSync(path.join(indexDir, `${id}.json`), JSON.stringify({
+      record: { identity: { cwd: 'D:\\DSHdata\\x', createdAt: 1000 }, rows },
+    }), 'utf8')
+    // 有内容的
+    write('session-full1111', { title: { val: '真会话' }, titleInput: { val: { first: { text: '干活' } } } })
+    // 空会话：title=null，没有 titleInput
+    write('session-empty222', { title: { val: null } })
+
+    const registry = {
+      list: () => [{ id: 'w1', title: '日常', path: 'D:\\DSHdata\\日常', sessionIds: ['session-full1111', 'session-empty222'], attachSession: async () => {} }],
+      get: () => undefined,
+      archivedSessionIds: [],
+    }
+    const { callback } = mount({ roots: [], extraServices: { workspaceRegistry: registry } })
+    await post(callback, cardAction({ kind: 'session', action: 'history', sessionId: 'session-full1111' }))
+    const card = feishu.sent.map((item) => JSON.parse(String(item.body.content))).find((item) => JSON.stringify(item).includes('历史对话'))
+    assert.ok(card, '没发选择卡')
+    const ids = card.elements.flatMap((element) => element.actions ?? []).map((button) => button.value.sessionId)
+    assert.deepEqual(ids, ['session-full1111'], `空会话不该列出来：${ids.join(',')}`)
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})

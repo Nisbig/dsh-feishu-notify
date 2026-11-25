@@ -4,6 +4,21 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.32.4] — 2026-11-25
+
+侧栏只有 2 个会话，「历史对话」里却有 3 个，多的那个是「未命名」。
+
+### 修复
+
+- **空会话不列**：`session-38044b2a…` 这种「一个字都没聊过」的会话（索引里
+  `title: null`、`titleInput` 为空、5.7KB 全是元数据）虽然没有归档、也登记在工作区里，
+  但 GUI 侧栏并不显示它。现在列表里会把「标题和首句都为空」的跳过。
+- 配置页的会话下拉同样跳过空会话。
+
+### 测试
+
+- 378 tests (was 377)：登记在工作区但没聊过的空会话不出现。
+
 ## [0.32.3] — 2026-11-25
 
 「历史对话」列了 8 个，但侧栏里只有 2～3 个会话，而且好几个显示成一串 session id。
