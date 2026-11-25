@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.31.1] — 2026-11-25
+
+新建表单里选了「新建分组」、目录随手填了个「是的」，飞书弹出「处理失败，请在电脑上操作」。
+
+### 修复
+
+- **`resolveByPath()` 漏了 `await`**：宿主这个方法是异步的，之前把 Promise 当成工作区
+  （`workspace.id` 是 undefined），后面冒出 `Workspace path is not fully qualified: '是的'`，
+  飞书就以「处理失败」收场。现在 await 并校验返回值形状。
+- **路径先自己校验**：不是绝对路径（如 `是的`）直接回一句人话提示
+  （「要写成 D:\DSHdata\周报 这样」），不再交给宿主抛异常。
+- **只有选中「＋ 新建分组」时才看目录框**：选了已有分组却顺手在目录框填了东西，
+  会被忽略（以前会拿它去建分组）。
+- 表单处理整体包了 try/catch，任何意外都转成可读的 toast，不再出现「处理失败」。
+
+### 测试
+
+- 364 tests (was 361)：非绝对路径提示、选新建分组但目录空、选已有分组时忽略目录框。
+
 ## [0.31.0] — 2026-11-25
 
 新建会话的标题只能固定成「飞书 · 11-25」，分组只能从现有列表里挑。

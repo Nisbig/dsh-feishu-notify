@@ -408,7 +408,8 @@ test('新开会话：填目录可以顺手新建一个分组，并把会话挂�
   const created = []
   try {
     const registry = {
-      resolveByPath: () => undefined,
+      // 故意做成异步：宿主真实的 resolveByPath 是 Promise，漏 await 就会拿到 undefined/Promise
+      resolveByPath: async () => undefined,
       create: async (dir) => {
         created.push(dir)
         return { id: 'w-new', title: '新分组', path: dir, attachSession: async () => {} }
@@ -420,7 +421,7 @@ test('新开会话：填目录可以顺手新建一个分组，并把会话挂�
     const opened = await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
     assert.equal(opened.json().toast.type, 'success')
 
-    const res = await post(callback, formSubmit({ title: '新目录会话', dir: 'D:\\proj\\新目录' }))
+    const res = await post(callback, formSubmit({ title: '新目录会话', group: '__new__', dir: 'D:\\proj\\新目录' }))
     assert.equal(res.json().toast.type, 'success', `新建失败：${res.json().toast.content}`)
     assert.deepEqual(created, ['D:\\proj\\新目录'], '没去新建分组')
     assert.equal(mounted.created.length, 1)
@@ -637,6 +638,63 @@ test('「分组 不存在」给出可操作提示，不乱挂', async () => {
     assert.equal(res.json().grouped, false)
     assert.equal(res.json().reason, 'no-workspace')
     assert.deepEqual(attached, [])
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+//#endregion
+
+//#region 表单校验（0.31.1）
+
+test('表单：选「新建分组」但目录填的不是绝对路径 → 明确提示，不建也不炸', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { mounted, callback } = mount()
+    await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
+    const res = await post(callback, formSubmit({ title: '啊', group: '__new__', dir: '是的' }))
+    const body = res.json()
+    assert.equal(body.toast.type, 'error')
+    assert.match(body.toast.content, /不是绝对路径/)
+    assert.equal(mounted.created.length, 0, '不该建会话')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('表单：选「新建分组」但目录留空 → 提示要填路径', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { mounted, callback } = mount()
+    await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
+    const res = await post(callback, formSubmit({ group: '__new__', dir: '' }))
+    assert.equal(res.json().toast.type, 'error')
+    assert.match(res.json().toast.content, /绝对路径/)
+    assert.equal(mounted.created.length, 0)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('表单：选了已有分组、目录框却填了东西 → 忽略目录，按分组建（填错框也不炸）', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-form-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    fs.mkdirSync(path.join(homeDir, 'storages'), { recursive: true })
+    fs.writeFileSync(path.join(homeDir, 'storages', 'workspace.json'), JSON.stringify({
+      global: { archivedSessionIds: [] },
+      tables: { workspaces: { w1: { path: 'D:\\DSHdata\\日常', title: '日常', sessionIds: [] } } },
+    }), 'utf8')
+    const { mounted, callback } = mount()
+    await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
+    const res = await post(callback, formSubmit({ title: '别炸', group: 'w1', dir: '乱填的' }))
+    assert.equal(res.json().toast.type, 'success', `新建失败：${res.json().toast.content}`)
+    assert.equal(mounted.created.length, 1)
+    assert.equal(mounted.created[0].options.meta.cwd, 'D:\\DSHdata\\日常')
   } finally {
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
