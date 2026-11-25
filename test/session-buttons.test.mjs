@@ -492,3 +492,95 @@ test('新建的空会话拿到第一句话后，标题就是那句话（中文�
 })
 
 //#endregion
+
+//#region 分组成员关系（0.30.5）
+
+/** 假的工作区注册表：记录 attachSession 调用。 */
+function fakeWorkspaceRegistry() {
+  const attached = []
+  const workspaces = [
+    { id: 'w1', title: '日常', path: 'D:\\DSHdata\\日常', sessionIds: [], attachSession: async (id) => { attached.push({ workspaceId: 'w1', sessionId: id }) } },
+  ]
+  return {
+    attached,
+    registry: {
+      list: () => workspaces,
+      get: (id) => workspaces.find((item) => item.id === id),
+    },
+  }
+}
+
+test('按分组新建：除了设 cwd，还要调 workspaceRegistry.attachSession 才算进分组', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-group2-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    fs.mkdirSync(path.join(homeDir, 'storages'), { recursive: true })
+    fs.writeFileSync(path.join(homeDir, 'storages', 'workspace.json'), JSON.stringify({
+      global: { archivedSessionIds: [] },
+      tables: { workspaces: { w1: { path: 'D:\\DSHdata\\日常', title: '日常', sessionIds: [] } } },
+    }), 'utf8')
+    const { attached, registry } = fakeWorkspaceRegistry()
+    const { mounted, callback } = mount({ extraServices: { workspaceRegistry: registry } })
+    const res = await post(callback, cardAction({ kind: 'session', action: 'new-here', group: '日常', sessionId: SESSION }))
+    assert.equal(res.json().toast.type, 'success', `新建失败：${res.json().toast.content}`)
+    const newId = mounted.created[0].id
+    assert.deepEqual(attached, [{ workspaceId: 'w1', sessionId: newId }], '没把新会话挂到分组')
+    assert.equal(mounted.created[0].options.meta.cwd, 'D:\\DSHdata\\日常')
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+test('「分组 日常」命令：把当前会话挂到指定分组', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-group3-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    fs.mkdirSync(path.join(homeDir, 'storages'), { recursive: true })
+    fs.writeFileSync(path.join(homeDir, 'storages', 'workspace.json'), JSON.stringify({
+      global: { archivedSessionIds: [] },
+      tables: { workspaces: { w1: { path: 'D:\\DSHdata\\日常', title: '日常', sessionIds: [] } } },
+    }), 'utf8')
+    const { attached, registry } = fakeWorkspaceRegistry()
+    const { callback } = mount({ extraServices: { workspaceRegistry: registry } })
+    const res = await post(callback, textEvent('分组 日常'))
+    assert.equal(res.state.status, 200)
+    assert.equal(res.json().grouped, true, `归组失败：${JSON.stringify(res.json())}`)
+    assert.deepEqual(attached, [{ workspaceId: 'w1', sessionId: SESSION }])
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+test('「分组 不存在」给出可操作提示，不乱挂', async () => {
+  const feishu = mockFeishu()
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-group4-'))
+  const prevHome = process.env.DSH_HOME
+  process.env.DSH_HOME = homeDir
+  try {
+    fs.mkdirSync(path.join(homeDir, 'storages'), { recursive: true })
+    fs.writeFileSync(path.join(homeDir, 'storages', 'workspace.json'), JSON.stringify({
+      global: { archivedSessionIds: [] },
+      tables: { workspaces: { w1: { path: 'D:\\DSHdata\\日常', title: '日常', sessionIds: [] } } },
+    }), 'utf8')
+    const { attached, registry } = fakeWorkspaceRegistry()
+    const { callback } = mount({ extraServices: { workspaceRegistry: registry } })
+    const res = await post(callback, textEvent('分组 不存在的分组'))
+    assert.equal(res.json().grouped, false)
+    assert.equal(res.json().reason, 'no-workspace')
+    assert.deepEqual(attached, [])
+  } finally {
+    if (prevHome === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+//#endregion

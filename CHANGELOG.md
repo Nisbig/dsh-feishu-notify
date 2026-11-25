@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.30.5] — 2026-11-25
+
+选了「日常」分组新建，结果侧栏里显示在「未分组」。
+
+### 修复
+
+- **新建后真的挂进分组**：DSH 的分组是**显式成员关系**（`workspace.json` 里每个工作区
+  有自己的 `sessionIds`），GUI 建会话时调的是
+  `ctx.workspaceRegistry.get(id).attachSession(sessionId)`。插件只把 `cwd` 设对是不够的
+  —— 目录对了、侧栏仍显示未分组（实测 `session-cb4efd8f…` 就是这样）。现在建完会调
+  `attachSession()`；宿主没有 `workspaceRegistry` 时退化为"目录正确但显示未分组"并记日志。
+- **新增 `分组 日常` 命令**：把当前会话挂到指定分组，用来收拾已经落在「未分组」的历史会话。
+
+### 测试
+
+- 360 tests (was 357)：按分组新建会调 `attachSession`、`分组` 命令成功/找不到分组。
+
 ## [0.30.4] — 2026-11-25
 
 卡片建完会话后发的第一句话跑进了**旧会话**；新会话标题停在「飞书 · 16:00」这种默认样式。
