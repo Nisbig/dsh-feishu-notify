@@ -847,3 +847,65 @@ test('归档：宿主不支持时明确说不支持', async () => {
 })
 
 //#endregion
+
+//#region 按钮增补 + 帮助清单（0.32.1）
+
+test('卡片按钮：通知底部有 5 个按钮（含归档），按每行 3 个排', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { mounted } = mount()
+    const session = { id: SESSION, session: { id: SESSION } }
+    mounted.emit(session, { type: 'turn/start', time: 1000, data: { turn: 1 } })
+    mounted.emit(session, { type: 'turn/end', time: 3000, data: { turn: 1, reason: { kind: 'completed' } } })
+    await waitFor(() => feishu.sent.length >= 1, '通知')
+    const card = JSON.parse(String(feishu.sent[0].body.content))
+    const rows = card.elements.filter((element) => element.tag === 'action')
+    assert.equal(rows.length, 2, `按钮应当分两行，实际 ${rows.length} 行`)
+    assert.deepEqual(rows[0].actions.map((button) => button.text.content), ['重试', '继续', '历史对话'])
+    assert.deepEqual(rows[1].actions.map((button) => button.text.content), ['新开会话', '归档'])
+    assert.equal(rows[1].actions[1].value.action, 'archive')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('卡片按钮：点「归档」把会话归档，只回一条 toast（不额外发消息）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const calls = { archive: [] }
+    const registry = {
+      list: () => [],
+      get: () => undefined,
+      archiveSession: async (id, options) => { calls.archive.push({ id, options }) },
+      unarchiveSession: async () => {},
+      archivedSessionIds: [],
+    }
+    const { callback } = mount({ extraServices: { workspaceRegistry: registry } })
+    const before = feishu.sent.length
+    const res = await post(callback, cardAction({ kind: 'session', action: 'archive', sessionId: SESSION, cardId: 'card-arch' }))
+    assert.equal(res.json().toast.type, 'success', `归档失败：${JSON.stringify(res.json())}`)
+    assert.match(res.json().toast.content, /已归档/)
+    assert.deepEqual(calls.archive, [{ id: SESSION, options: { stopActivity: true } }])
+    assert.equal(feishu.sent.length, before, '按钮路径不该再额外发消息')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('帮助：把所有指令都列出来（归档/恢复/改名/分组/新建@/列表/…）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mount()
+    const res = await post(callback, textEvent('帮助'))
+    assert.equal(res.json().helped, true)
+    await waitFor(() => feishu.sent.length >= 1, '帮助回执')
+    const text = String(feishu.sent[0].body.content)
+    const keywords = ['@标题', '@最近', '列表', '放开', '新建', '新建@', '改名', '分组', '归档', '恢复', '状态', '停止', '重试', '继续', '历史对话', '新开会话', '帮助']
+    const missing = keywords.filter((word) => !text.includes(word))
+    assert.deepEqual(missing, [], `帮助里缺这些指令：${missing.join('、')}`)
+  } finally {
+    feishu.restore()
+  }
+})
+
+//#endregion
