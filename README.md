@@ -48,6 +48,9 @@ session session-xxxx · D:\projects\日常
 - **No subagent spam**: child-agent turns are skipped by default.
 - **Quiet mode**: `minDurationMs` drops short turns.
 - **Optional inbound commands, with control** (off by default): a long connection receives messages (no public URL) and understands `列表` + a number, `@title …`, `@最近 …` to target a specific session. `停止` cancels the current turn, `状态` reports which sessions are running. Four gates ship closed — signature, whitelist, prefix, rate limit — plus `dryRun`. See [docs/inbound.md](docs/inbound.md).
+- **Buttons on every notification card**: `重试` (retry) / `继续` (continue) / `历史对话` (pick another session) / `新开会话` (new session form) / `归档` (archive) — so you can drive DSH from Feishu without touching the desktop. Each button is single-use per card.
+- **Session housekeeping from Feishu**: `改名 新标题` (rename), `分组 日常` (attach to a workspace), `归档` / `恢复 91f7` (archive / restore, reversible).
+- **New-session form card**: choose the title, pick a workspace from a dropdown, or create a new workspace on the fly by typing a name (it is created next to the current project).
 - **Attachments both ways**: images and files sent from Feishu are downloaded and their path handed to the session; `npm run send-file` pushes your artifacts back to Feishu.
 - **One-command check-up**: `npm run doctor` verifies config, scopes, chat reachability and a real send — it tells you what is missing instead of leaving you with an error code.
 - **The link is visible**: the page shows last inbound time, probe status and the last failure text; a probe runs every 3 minutes so a dead connection is no longer silent.
@@ -419,6 +422,7 @@ Tapping a button turns the card into a receipt (who decided, what) and the agent
 |---|---|---|
 | `maxChars` | `0` | `0` = send the whole answer (hard cap 20 000 chars); or trim to 4000 / 1500 / 600 / 200 |
 | `includeDetails` | `true` | Off = keep project, task, result and answer only; drop duration, tool count, clock time and the `session · cwd` footer |
+| `cardButtons` | `true` | Whether notification cards carry the buttons (`重试` / `继续` / `历史对话` / `新开会话` / `归档`); `false` = plain notification card |
 | `format` | `card` | `card` (rich) or `text` |
 
 **Reasoning is not pushed by default.** The plugin used to include the `reasoning` / `thinking` text in the

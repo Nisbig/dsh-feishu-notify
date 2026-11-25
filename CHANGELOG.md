@@ -4,10 +4,10 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [未发布] — 待定版本号
+## [0.29.0] — 2026-11-25
 
-> 这批改动**还没发布**到 npm（registry 上最新仍是 0.28.1）。版本号等你确认后再定，
-> 到时候把这一节的标题改成 `<版本号> — <日期>` 即可。
+> 从这一版开始，飞书里几乎不用回电脑：卡片上能点按钮、能新建会话（自定标题与分组）、
+> 能改名 / 分组 / 归档 / 恢复。文本命令保持向后兼容，老用法照旧。
 
 ### 新增功能
 
