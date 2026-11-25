@@ -3,12 +3,16 @@
 #   dsh --profile <profile> --patch ./examples/minimal.patch.yml "say hi"
 #
 # 换成你自己的机器人地址再运行；name 可以用绝对路径，也可以用包名。
+# 包名必须是 dsh-feishu-lark-notify（npm 上的 dsh-feishu-notify 是别人的包）。
 - insert:
     - id: feishu-notify
-      name: dsh-feishu-notify
+      name: dsh-feishu-lark-notify
       config:
-        webhook:
-          - https://open.feishu.cn/open-apis/bot/v2/hook/REPLACE_ME
+        channels:
+          feishu:
+            enabled: true
+            webhooks:
+              - https://open.feishu.cn/open-apis/bot/v2/hook/REPLACE_ME
         events: [completed]
         format: text
         minDurationMs: 5000

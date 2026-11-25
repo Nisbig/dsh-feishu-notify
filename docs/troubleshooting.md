@@ -131,4 +131,4 @@ Node 的 ESM 模块缓存按文件 URL 生效，**同一个路径改内容后重
 ## 我想彻底停用
 
 - 只停推送：把 `webhook` 清空（配置页里删掉地址并保存）。
-- 连插件一起卸：`dsh plugin --profile <profile> remove dsh-feishu-notify`，或从 patch 里删掉该条目。
+- 连插件一起卸：`dsh plugin --profile <profile> remove dsh-feishu-lark-notify`，或从 patch 里删掉该条目。
