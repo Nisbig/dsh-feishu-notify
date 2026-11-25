@@ -769,3 +769,81 @@ test('防重复：表单提交成功后换成结果卡，再提交同一张表�
 })
 
 //#endregion
+
+//#region 归档 / 恢复（0.32.0）
+
+/** 假的归档注册表。 */
+function fakeArchiveRegistry(archived = []) {
+  const calls = { archive: [], unarchive: [] }
+  const list = new Set(archived)
+  return {
+    calls,
+    registry: {
+      get archivedSessionIds() { return [...list] },
+      list: () => [],
+      get: () => undefined,
+      archiveSession: async (id, options) => { calls.archive.push({ id, options }); list.add(id) },
+      unarchiveSession: async (id) => { calls.unarchive.push(id); list.delete(id) },
+    },
+  }
+}
+
+test('归档：把当前会话归档（带 stopActivity），并提示怎么恢复', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { calls, registry } = fakeArchiveRegistry()
+    const { callback } = mount({ extraServices: { workspaceRegistry: registry } })
+    const res = await post(callback, textEvent('归档'))
+    assert.equal(res.json().archived, true, `归档失败：${JSON.stringify(res.json())}`)
+    assert.deepEqual(calls.archive, [{ id: SESSION, options: { stopActivity: true } }])
+    await waitFor(() => feishu.sent.length >= 1, '回执')
+    const text = JSON.stringify(feishu.sent.map((item) => item.body.content))
+    assert.match(text, /已归档/)
+    assert.match(text, /恢复/)
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('恢复：按 id 后 4 位把归档会话捞回来', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { calls, registry } = fakeArchiveRegistry(['session-cb4efd8f-5a87-4466-b753-8fc2e6ca91f7'])
+    const { callback } = mount({ extraServices: { workspaceRegistry: registry } })
+    const res = await post(callback, textEvent('恢复 91f7'))
+    assert.equal(res.json().unarchived, true, `恢复失败：${JSON.stringify(res.json())}`)
+    assert.deepEqual(calls.unarchive, ['session-cb4efd8f-5a87-4466-b753-8fc2e6ca91f7'])
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('恢复：归档列表为空 / 找不到时都有可操作提示', async () => {
+  const feishu = mockFeishu()
+  try {
+    const empty = fakeArchiveRegistry([])
+    const first = await post(mount({ extraServices: { workspaceRegistry: empty.registry } }).callback, textEvent('恢复 91f7'))
+    assert.equal(first.json().reason, 'empty')
+
+    const some = fakeArchiveRegistry(['session-cb4efd8f-5a87-4466-b753-8fc2e6ca91f7'])
+    const second = await post(mount({ extraServices: { workspaceRegistry: some.registry } }).callback, textEvent('恢复 不存在的'))
+    assert.equal(second.json().reason, 'no-match')
+    await waitFor(() => feishu.sent.length >= 1, '提示')
+  } finally {
+    feishu.restore()
+  }
+})
+
+test('归档：宿主不支持时明确说不支持', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { callback } = mount()
+    const res = await post(callback, textEvent('归档'))
+    assert.equal(res.json().archived, false)
+    assert.equal(res.json().reason, 'unsupported')
+  } finally {
+    feishu.restore()
+  }
+})
+
+//#endregion

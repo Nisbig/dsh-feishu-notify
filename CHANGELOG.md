@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.32.0] — 2026-11-25
+
+能不能在飞书里删掉一个对话？做了「归档 / 恢复」。
+
+### 新增
+
+- **`归档`**：把当前会话（或 `归档 91f7` 指定一个）收进归档，等同 GUI 右键里的「归档」。
+  走宿主正规的 `workspaceRegistry.archiveSession(sessionId, { stopActivity: true })`，
+  所以**正在跑**的会话也能归档，且**可恢复**。回执里会给出「恢复 xxxx」的 id 后四位。
+- **`恢复 91f7`**：按 id 后几位 / 标题前缀把归档里的会话捞回来；不给参数就恢复最近一个；
+  找不到时把最近归档的几个 id 列出来。
+- 帮助文本补了这两条。
+
+### 说明
+
+- 这是**归档**（可逆），不是物理删除：会话从侧栏收进归档，文件仍在 `~/.dsh` 下。
+- DSH 没有向插件暴露 `session/delete`（物理删除）的入口，真要删文件只能手工处理，
+  不可恢复——所以插件不做。
+
+### 测试
+
+- 372 tests (was 368)：归档调用与回执、按后缀恢复、空归档/找不到的提示、宿主不支持时的降级。
+
 ## [0.31.2] — 2026-11-25
 
 卡片按钮点完不失效：「重试」点两次真的重跑两次，新建表单能重复提交建出好几个会话。
