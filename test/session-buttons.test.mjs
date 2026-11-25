@@ -98,6 +98,28 @@ test('按钮：重试把上一条指令重新交给同一个会话', async () =>
   }
 })
 
+test('通知卡片真的带按钮（整条链路：turn/end → dispatch → 飞书卡片）', async () => {
+  const feishu = mockFeishu()
+  try {
+    const { mounted } = mount()
+    const session = { id: SESSION, session: { id: SESSION } }
+    mounted.emit(session, { type: 'turn/start', time: 1000, data: { turn: 1 } })
+    mounted.emit(session, { type: 'user/message', time: 1005, data: { content: [{ type: 'text', text: '帮我看下构建日志' }], source: { kind: 'user' } } })
+    mounted.emit(session, { type: 'assistant/message', time: 2000, data: { turn: 1, step: 2, message: { content: [{ type: 'text', text: '日志看过了，没问题' }] } } })
+    mounted.emit(session, { type: 'turn/end', time: 3000, data: { turn: 1, reason: { kind: 'completed' } } })
+
+    await waitFor(() => feishu.sent.length >= 1, '通知')
+    // 真实发出去的 content 是卡片 JSON 字符串
+    const content = String(feishu.sent[0].body.content)
+    assert.match(content, /"tag":"action"/, '卡片里没有按钮行（summarize 把 actions 丢了？）')
+    assert.match(content, /重试/)
+    assert.match(content, /新开会话/)
+    assert.match(content, /"kind":"session"/)
+  } finally {
+    feishu.restore()
+  }
+})
+
 test('按钮：继续就是往那个会话发「继续」', async () => {
   const feishu = mockFeishu()
   try {

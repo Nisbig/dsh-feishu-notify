@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.29.1] — 2026-11-25
+
+0.29.0 的卡片按钮在飞书里看不到：`summarize()` 重新组装对象时把 `actions` 丢了。
+
+### 修复
+
+- **按钮真正出现在卡片上**：`dispatch()` 给每条渠道发送前会 `summarize()` 一次，
+  而它按字段白名单重建对象，没有把 `actions` 带下去 —— 结果是插件内部挂上了按钮、
+  飞书收到的卡片里却没有。现在 `actions` 一起带下去。
+- 补一条端到端用例：跑完一轮 turn，直接断言**真实发出去的卡片 content** 里有
+  `"tag":"action"`、`重试`、`新开会话` 和 `"kind":"session"`（把修复回退掉时这条会红，已验证）。
+
+### 测试
+
+- 344 tests (was 343)
+
 ## [0.29.0] — 2026-11-25
 
 通知卡片能点按钮了；超长回答不会再被飞书整条拒收；配置页挡住 DNS rebinding。
