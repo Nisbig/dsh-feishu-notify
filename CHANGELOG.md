@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.30.1] — 2026-11-25
+
+`cardButtons` 没写进 `/api/state`：关掉开关后重开配置页，勾选框又显示成"开"。
+
+### 修复
+
+- `publicConfig()` 补上 `cardButtons`（页面 fill 时按它回显；缺了就是 undefined，
+  `!== false` 恒为真，看起来像"关了但没记住"）。行为本来就对，只是页面回显不对。
+
+### 测试
+
+- 351 tests (was 350)：`/api/state` 暴露 `cardButtons`
+
 ## [0.30.0] — 2026-11-25
 
 卡片底部多了「历史对话」，按钮可以整体关掉，新建会话能选分组。

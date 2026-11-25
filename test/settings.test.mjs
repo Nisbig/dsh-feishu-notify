@@ -221,6 +221,13 @@ test('完全没有 config-editor 但有 profileContext 时也能保存', async (
   fs.rmSync(dir, { recursive: true, force: true })
 })
 
+test('GET /api/state 暴露卡片按钮开关（关掉后页面不会回弹成开）', async () => {
+  const { route } = mount({ config: { cardButtons: false } })
+  const res = await request(route, { url: `${PREFIX}/api/state` })
+  assert.equal(res.state.status, 200)
+  assert.equal(res.json().config.cardButtons, false)
+})
+
 test('state 报告保存方式与兼容快照', async () => {
   const withEditor = await request(mount({ configEditor: { edit: async () => {}, documentPath: 'X' } }).route, { url: `${PREFIX}/api/state` })
   assert.equal(withEditor.json().saveMode, 'config-editor')
