@@ -4,6 +4,31 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.31.0] — 2026-11-25
+
+新建会话的标题只能固定成「飞书 · 11-25」，分组只能从现有列表里挑。
+
+### 新增
+
+- **「新开会话」改成表单卡**：三个字段一起填，点一次「创建会话」：
+  - **标题**（可留空；留空就用第一句话当标题）
+  - **分组**（下拉：不分组 / 已有的工作区 / 「＋ 新建分组」）
+  - **新分组目录**（可选；填了就用这个绝对路径建一个新工作区，会话直接落在里面）
+- **顺手新建分组**：填目录时调 `workspaceRegistry.create(path)`（已存在则复用
+  `resolveByPath`），建完把会话 attach 进去，侧栏里直接出现在新分组下。
+- 表单提交不依赖交互审批（和通知按钮同一条白名单），字段名带 `:<sessionId>`，
+  所以卡片转发/隔天再点也认得出是给哪个会话新建。
+
+### 说明
+
+- 文本命令照旧：`新建 我的标题 内容`、`新建@分组名 标题 内容`。
+- 老的分组按钮卡（`workspacePickerCard`）保留在代码里，但入口已经换成表单卡。
+
+### 测试
+
+- 361 tests (was 360)：表单卡字段齐全、按下拉分组新建、填目录新建分组并挂载、
+  重启后填表也能借到模型。
+
 ## [0.30.5] — 2026-11-25
 
 选了「日常」分组新建，结果侧栏里显示在「未分组」。

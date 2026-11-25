@@ -73,6 +73,27 @@ function cardAction(value, { openId = 'ou_me', chatId = 'oc_dm' } = {}) {
   }
 }
 
+/** 造一次「新开会话」表单提交事件。 */
+function formSubmit({ title = '', group = '', dir = '', sessionId = SESSION } = {}) {
+  return {
+    schema: '2.0',
+    header: { event_type: 'card.action.trigger', token: 'tok' },
+    event: {
+      operator: { open_id: 'ou_me' },
+      action: {
+        name: `submit:${sessionId}`,
+        tag: 'button',
+        form_value: {
+          [`title:${sessionId}`]: title,
+          [`group:${sessionId}`]: group,
+          [`dir:${sessionId}`]: dir,
+        },
+      },
+      context: { open_chat_id: 'oc_dm' },
+    },
+  }
+}
+
 /** 造一条飞书私聊文本消息事件（用来验证"切过去之后普通消息发给谁"）。 */
 function textEvent(text) {
   return {
@@ -150,12 +171,24 @@ test('按钮：继续就是往那个会话发「继续」', async () => {
   }
 })
 
-test('按钮：新开会话走 agents.create，带上当前项目目录和模型', async () => {
+test('按钮：新开会话弹表单卡，提交后走 agents.create 并带上模型', async () => {
   const feishu = mockFeishu()
   try {
     const { mounted, callback } = mount()
-    const res = await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
-    assert.equal(res.json().toast.type, 'success')
+    const opened = await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
+    assert.equal(opened.json().toast.type, 'success')
+    assert.equal(mounted.created.length, 0, '弹卡阶段不该建会话')
+    // 表单卡要带上标题输入、分组下拉、目录输入和提交按钮
+    const card = cardMessages(feishu.sent).map((text) => JSON.parse(text)).find((item) => JSON.stringify(item).includes('新开会话'))
+    assert.ok(card, '没发新建表单卡')
+    const flat = JSON.stringify(card)
+    assert.match(flat, new RegExp(`title:${SESSION}`))
+    assert.match(flat, new RegExp(`group:${SESSION}`))
+    assert.match(flat, new RegExp(`dir:${SESSION}`))
+    assert.match(flat, /form_action_type":"submit/)
+
+    const res = await post(callback, formSubmit({ title: '周报归档' }))
+    assert.equal(res.json().toast.type, 'success', `新建失败：${res.json().toast.content}`)
     assert.equal(mounted.created.length, 1)
     assert.equal(mounted.created[0].options.agentOptions.model, 'deepseek-flash')
     // 不投任何内容：新会话建好，等用户在飞书里发第一条
@@ -165,7 +198,7 @@ test('按钮：新开会话走 agents.create，带上当前项目目录和模型
   }
 })
 
-test('按钮：重启后没有运行中的会话，新开会话也能借到模型（实测踩过 no-model-anchor）', async () => {
+test('按钮：重启后没有运行中的会话，填表新建也能借到模型（实测踩过 no-model-anchor）', async () => {
   const feishu = mockFeishu()
   const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-new-'))
   const prevHome = process.env.DSH_HOME
@@ -185,7 +218,7 @@ test('按钮：重启后没有运行中的会话，新开会话也能借到模�
     }), 'utf8')
 
     const { mounted, callback } = mount({ withAgent: false })
-    const res = await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
+    const res = await post(callback, formSubmit({ title: '从表新建' }))
     assert.equal(res.json().toast.type, 'success', `新建失败：${res.json().toast.content}`)
     assert.equal(mounted.created.length, 1)
     assert.equal(mounted.created[0].options.agentOptions.model, 'deepseek-flash', '应当从索引里借到模型')
@@ -324,7 +357,7 @@ test('历史对话：选中一个就切过去，之后普通消息发给它', as
   }
 })
 
-test('新开会话：有分组时先弹分组选择卡，选完才建在对应目录', async () => {
+test('新开会话：表单里能选分组、能填标题，建在对应目录', async () => {
   const feishu = mockFeishu()
   const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'btn-group-'))
   const prevHome = process.env.DSH_HOME
@@ -345,26 +378,54 @@ test('新开会话：有分组时先弹分组选择卡，选完才建在对应�
     }), 'utf8')
 
     const { mounted, callback } = mount({ withAgent: false })
-    // 第一步：点「新开会话」→ 应当先给分组选择卡，不直接建
+    // 第一步：点「新开会话」→ 发表单卡，不直接建
     const opened = await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
     assert.equal(opened.json().toast.type, 'success')
-    assert.equal(mounted.created.length, 0, '还没选分组就不该建会话')
-    const cards = cardMessages(feishu.sent)
-    const picker = cards.map((text) => JSON.parse(text)).find((card) => JSON.stringify(card).includes('"action":"new-here"'))
-    assert.ok(picker, '没发分组选择卡')
+    assert.equal(mounted.created.length, 0, '弹卡阶段不该建会话')
 
-    // 第二步：点选择卡里**真实那一个按钮**（不是手搓的 value）——这样按钮漏字段会被抓到
-    const buttons = picker.elements.flatMap((element) => element.actions ?? [])
-    const target = buttons.find((button) => button.text?.content === '灵畿')
-    assert.ok(target, `分组选择卡里没有「灵畿」按钮：${buttons.map((button) => button.text?.content).join('/')}`)
-    assert.equal(target.value.sessionId, SESSION, '分组按钮必须带着会话 id，否则借不到模型')
-    const picked = await post(callback, cardAction(target.value))
-    assert.equal(picked.json().toast.type, 'success', `新建失败：${picked.json().toast.content}`)
+    // 第二步：从**真实卡片**里读出分组下拉的选项值，提交时用它（不是手搓）
+    const card = cardMessages(feishu.sent).map((text) => JSON.parse(text)).find((item) => JSON.stringify(item).includes('新开会话'))
+    assert.ok(card, '没发新建表单卡')
+    const select = card.elements.flatMap((element) => element.elements ?? []).find((element) => element.tag === 'select_static')
+    assert.ok(select, '表单里没有分组下拉')
+    const option = select.options.find((item) => item.text?.content === '灵畿')
+    assert.ok(option, `下拉里没有「灵畿」：${select.options.map((item) => item.text?.content).join('/')}`)
+    assert.equal(option.value, 'w1', '下拉存的是工作区 id')
+
+    const submitted = await post(callback, formSubmit({ title: '灵畿测试', group: option.value }))
+    assert.equal(submitted.json().toast.type, 'success', `新建失败：${submitted.json().toast.content}`)
     assert.equal(mounted.created.length, 1)
     assert.equal(mounted.created[0].options.meta.cwd, 'D:\\proj\\灵畿')
   } finally {
     if (prevHome === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prevHome
+    feishu.restore()
+  }
+})
+
+test('新开会话：填目录可以顺手新建一个分组，并把会话挂进去', async () => {
+  const feishu = mockFeishu()
+  const created = []
+  try {
+    const registry = {
+      resolveByPath: () => undefined,
+      create: async (dir) => {
+        created.push(dir)
+        return { id: 'w-new', title: '新分组', path: dir, attachSession: async () => {} }
+      },
+      get: (id) => (id === 'w-new' ? { id: 'w-new', title: '新分组', path: 'D:\\proj\\新目录', attachSession: async () => {} } : undefined),
+      list: () => [],
+    }
+    const { mounted, callback } = mount({ extraServices: { workspaceRegistry: registry } })
+    const opened = await post(callback, cardAction({ kind: 'session', action: 'new', sessionId: SESSION }))
+    assert.equal(opened.json().toast.type, 'success')
+
+    const res = await post(callback, formSubmit({ title: '新目录会话', dir: 'D:\\proj\\新目录' }))
+    assert.equal(res.json().toast.type, 'success', `新建失败：${res.json().toast.content}`)
+    assert.deepEqual(created, ['D:\\proj\\新目录'], '没去新建分组')
+    assert.equal(mounted.created.length, 1)
+    assert.equal(mounted.created[0].options.meta.cwd, 'D:\\proj\\新目录', '新会话应当用新分组的目录')
+  } finally {
     feishu.restore()
   }
 })
