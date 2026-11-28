@@ -98,6 +98,22 @@ Then mount it in the profile with `name` set to the package name:
 The bundled `cordis.patch.yml` only carries Feishu defaults — the other channels are no longer written
 as empty shells.
 
+### From the Discover page (plugin index)
+
+Same package, no CLI. DSH ships no index source, so add this one once:
+
+1. **Plugins → Experimental plugins → Custom plugin indexes** → switch on. A **Discover** tab appears.
+2. **Discover → Add index source** → paste:
+
+   ```
+   https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json
+   ```
+
+3. Press **Install**; the confirmation must read `dsh-feishu-lark-notify@<version>`.
+
+That replaces the install step only — configuration is identical to the rest of this page.
+How the index is built and checked: [install from Discover](docs/install-from-discover.md).
+
 ### From a `.tgz` package (offline / air-gapped)
 
 ```powershell

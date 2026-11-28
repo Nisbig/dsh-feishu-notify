@@ -4,6 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.29.1] — 未发布
+
+> 只改「怎么装」和元数据，不动插件行为。
+
+### 新增
+
+- **插件索引（「发现」页可装）**：`market/index.json`（DSH 索引 format 1）+ `market/icons/feishu.svg`。
+  DSH 不内置索引源，用户加一条
+  `https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json` 就能在**发现**页点装，
+  不用敲 `dsh plugin add`。
+  - `scripts/gen-market.mjs`：从 `market/sources.json` + npm registry 生成，只列**未弃用**且声明了
+    `dsh.bundle` 的版本（`0.0.0-stage` 没有 bundle、`0.28.1` 已弃用，都不列）。
+  - `scripts/validate-market.mjs`：结构检查 + 调用 DSH 自带的 `@deepseek-ai/dsh-plugin-market-index`
+    跑 `parseMarketIndex`，与「发现」页同一份规则；CI 里没有 DSH 时自动跳过语义层。
+  - npm scripts：`market:gen` / `market:check`。
+- **`engines.dsh`**：声明 `>=0.2.0-rc.2`。以前只有 `engines.node`，且没有 peer 依赖，等于任何 DSH 版本都放行；
+  现在装到不兼容的宿主上会在安装阶段被明确拒绝。
+
+### 文档
+
+- 新增 [从「发现」页安装](docs/install-from-discover.md)，README 中英双版各加一节。
+- `homepage` 指向 quickstart（npm 页面的 Homepage 直接落到安装步骤）。
+
 ## [0.29.0] — 2026-11-25
 
 > 从这一版开始，飞书里几乎不用回电脑：卡片上能点按钮、能新建会话（自定标题与分组）、

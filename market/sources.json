@@ -1,0 +1,28 @@
+{
+  "title": { "en": "zy230252 DSH plugins", "zh": "zy230252 的 DSH 插件" },
+  "description": {
+    "en": "Plugins by zy230252 for DeepSeek Harness. Feishu / Lark notifications first; more to come.",
+    "zh": "zy230252 给 DeepSeek Harness 写的插件。目前是飞书通知，以后新的也往这张表里加。"
+  },
+  "categories": {
+    "notify": { "title": { "en": "Notifications", "zh": "通知" } }
+  },
+  "sortKeys": {
+    "npm_weekly_downloads": { "title": { "en": "Weekly downloads", "zh": "周下载" }, "order": "desc" }
+  },
+  "plugins": [
+    {
+      "name": "dsh-feishu-lark-notify",
+      "title": { "en": "Feishu / Lark notify", "zh": "飞书通知" },
+      "description": {
+        "en": "Push turn results, approvals and questions to Feishu; approve, answer and command sessions from the chat. Eight channels, built-in settings page.",
+        "zh": "把 DSH 的任务完成 / 审批 / 提问推到飞书，能在飞书里点允许、答问题、按标题把指令交给指定会话。八种渠道，自带配置页。"
+      },
+      "icon": "icons/feishu.svg",
+      "author": "zy230252",
+      "homepage": "https://gitee.com/zy230252/dsh-feishu-notify/blob/main/docs/quickstart.md",
+      "repository": { "url": "https://gitee.com/zy230252/dsh-feishu-notify" },
+      "category": "notify"
+    }
+  ]
+}

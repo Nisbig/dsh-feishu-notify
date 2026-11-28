@@ -21,5 +21,7 @@ jobs:
           node-version: ${{ matrix.node }}
       - name: Unit and integration tests
         run: npm test
+      - name: Plugin index check
+        run: npm run market:check
       - name: Packaging sanity check
         run: npm pack --dry-run

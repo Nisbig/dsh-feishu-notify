@@ -95,6 +95,22 @@ dsh plugin --profile desktop add dsh-feishu-lark-notify
 
 包自带的 `cordis.patch.yml` 只包含**飞书这一路**的默认配置（其余渠道不再写成空壳）。
 
+### 从「发现」页安装（插件索引）
+
+同一个包，不用敲命令。DSH 不内置任何索引源，所以先加这一个：
+
+1. **插件 → 实验性插件 → 自定义插件索引** → 打开开关，旁边会出现**发现**标签。
+2. **发现 → 添加索引源** → 粘贴：
+
+   ```
+   https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json
+   ```
+
+3. 点**安装**；确认框里必须显示 `dsh-feishu-lark-notify@<版本>`。
+
+这一步只替代「装」，配置和本文其余部分完全一样。
+索引怎么生成、怎么校验：[从发现页安装](docs/install-from-discover.md)。
+
 ### 拿到 `.tgz` 包（离线 / 内网）
 
 ```powershell

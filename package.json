@@ -1,6 +1,6 @@
 {
   "name": "dsh-feishu-lark-notify",
-  "version": "0.29.0",
+  "version": "0.29.1",
   "description": "把 DSH 的任务完成 / 需要你处理的通知推到飞书（Lark）：在飞书里点审批、答选择题、按标题把指令交给指定会话，也能收发图片和文件。自带可视化配置页。",
   "type": "module",
   "main": "lib/index.js",
@@ -14,7 +14,10 @@
     "cordis.patch.yml",
     "docs",
     "examples",
+    "market",
     ".env.example",
+    "scripts/gen-market.mjs",
+    "scripts/validate-market.mjs",
     "scripts/gen-docs.mjs",
     "scripts/doctor.mjs",
     "scripts/send-file.mjs",
@@ -37,7 +40,8 @@
   ],
   "license": "MIT",
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": ">=0.2.0-rc.2"
   },
   "dsh": {
     "bundle": {
@@ -48,6 +52,8 @@
     "test": "node --test \"test/*.test.mjs\"",
     "test:watch": "node --test --watch \"test/*.test.mjs\"",
     "docs": "node scripts/gen-docs.mjs",
+    "market:gen": "node scripts/gen-market.mjs",
+    "market:check": "node scripts/validate-market.mjs",
     "send-file": "node scripts/send-file.mjs",
     "dist": "node scripts/dist.mjs",
     "doctor": "node scripts/doctor.mjs"
@@ -59,7 +65,7 @@
     "type": "git",
     "url": "git+https://gitee.com/zy230252/dsh-feishu-notify.git"
   },
-  "homepage": "https://gitee.com/zy230252/dsh-feishu-notify",
+  "homepage": "https://gitee.com/zy230252/dsh-feishu-notify/blob/main/docs/quickstart.md",
   "bugs": {
     "url": "https://gitee.com/zy230252/dsh-feishu-notify/issues"
   },
