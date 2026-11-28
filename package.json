@@ -49,8 +49,8 @@
     }
   },
   "scripts": {
-    "test": "node --test \"test/*.test.mjs\"",
-    "test:watch": "node --test --watch \"test/*.test.mjs\"",
+    "test": "node scripts/run-tests.mjs",
+    "test:watch": "node scripts/run-tests.mjs --watch",
     "docs": "node scripts/gen-docs.mjs",
     "market:gen": "node scripts/gen-market.mjs",
     "market:check": "node scripts/validate-market.mjs",
