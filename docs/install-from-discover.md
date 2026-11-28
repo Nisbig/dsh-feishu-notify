@@ -17,8 +17,9 @@
 
 | 索引地址 | 什么时候用 |
 |---|---|
-| `https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json` | 现在就能用（随 npm 包发布） |
-| `https://unpkg.com/dsh-feishu-lark-notify@latest/market/index.json` | 同一个文件的备用 CDN，jsDelivr 抽风时换这个 |
+| `https://nisbig.github.io/dsh-feishu-notify/index.json` | **用这个**：GitHub Pages，改索引不用发版 |
+| `https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json` | 备用：同一份索引也随 npm 包发布 |
+| `https://unpkg.com/dsh-feishu-lark-notify@latest/market/index.json` | 再备用：同样从 npm 包取 |
 
 索引源属于当前 profile，换 profile 要再加一次。DSH **不内置任何索引源**，所以第一次一定是手动加。
 

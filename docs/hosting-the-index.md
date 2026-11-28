@@ -1,5 +1,10 @@
 # 自己托管插件索引
 
+> **当前线上用的是方案 B（GitHub Pages）**：
+> `https://nisbig.github.io/dsh-feishu-notify/index.json` —— 由 `.github/workflows/pages.yml`
+> 在 `market/**` 变更时自动部署，改索引不用发 npm 版本。
+> 同一份索引也随 npm 包发布，作为备用地址。
+
 默认方案是跟着 npm 包走（`market/index.json` 随包发布，由 jsDelivr 直出），零运维。
 这篇是**想独立于发版更新索引**时用的：加第二个插件、改描述或图标，不用再发一个 npm 版本。
 

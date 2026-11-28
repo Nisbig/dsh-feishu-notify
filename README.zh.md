@@ -103,12 +103,14 @@ dsh plugin --profile desktop add dsh-feishu-lark-notify
 2. **发现 → 添加索引源** → 粘贴：
 
    ```
-   https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json
+   https://nisbig.github.io/dsh-feishu-notify/index.json
    ```
 
 3. 点**安装**；确认框里必须显示 `dsh-feishu-lark-notify@<版本>`。
 
 这一步只替代「装」，配置和本文其余部分完全一样。
+（这条地址万一不通，同一份索引也随 npm 包发布：
+`https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json`。）
 索引怎么生成、怎么校验：[从发现页安装](docs/install-from-discover.md)。
 
 ### 拿到 `.tgz` 包（离线 / 内网）

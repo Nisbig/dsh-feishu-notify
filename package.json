@@ -64,11 +64,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://gitee.com/zy230252/dsh-feishu-notify.git"
+    "url": "git+https://github.com/Nisbig/dsh-feishu-notify.git"
   },
-  "homepage": "https://gitee.com/zy230252/dsh-feishu-notify/blob/main/docs/quickstart.md",
+  "homepage": "https://github.com/Nisbig/dsh-feishu-notify/blob/main/docs/quickstart.md",
   "bugs": {
-    "url": "https://gitee.com/zy230252/dsh-feishu-notify/issues"
+    "url": "https://github.com/Nisbig/dsh-feishu-notify/issues"
   },
   "author": "zy230252"
 }

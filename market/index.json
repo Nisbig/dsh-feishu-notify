@@ -40,9 +40,9 @@
       },
       "icon": "icons/feishu.svg",
       "author": "zy230252",
-      "homepage": "https://gitee.com/zy230252/dsh-feishu-notify/blob/main/docs/quickstart.md",
+      "homepage": "https://github.com/Nisbig/dsh-feishu-notify#readme",
       "repository": {
-        "url": "https://gitee.com/zy230252/dsh-feishu-notify"
+        "url": "https://github.com/Nisbig/dsh-feishu-notify"
       },
       "metadata": {
         "category": "notify",

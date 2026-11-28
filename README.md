@@ -106,12 +106,14 @@ Same package, no CLI. DSH ships no index source, so add this one once:
 2. **Discover → Add index source** → paste:
 
    ```
-   https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json
+   https://nisbig.github.io/dsh-feishu-notify/index.json
    ```
 
 3. Press **Install**; the confirmation must read `dsh-feishu-lark-notify@<version>`.
 
 That replaces the install step only — configuration is identical to the rest of this page.
+(If that URL ever fails, the same index also ships inside the npm package:
+`https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json`.)
 How the index is built and checked: [install from Discover](docs/install-from-discover.md).
 
 ### From a `.tgz` package (offline / air-gapped)
