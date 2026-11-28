@@ -17,10 +17,26 @@
 
 | 索引地址 | 什么时候用 |
 |---|---|
-| `https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json` | 现在就能用（随 npm 包发布，最新版自动生效） |
-| `https://<你的 GitHub 用户名>.github.io/dsh-feishu-notify/index.json` | 仓库启用 GitHub Pages 之后，改索引不用发版 |
+| `https://cdn.jsdelivr.net/npm/dsh-feishu-lark-notify@latest/market/index.json` | 现在就能用（随 npm 包发布） |
+| `https://unpkg.com/dsh-feishu-lark-notify@latest/market/index.json` | 同一个文件的备用 CDN，jsDelivr 抽风时换这个 |
 
 索引源属于当前 profile，换 profile 要再加一次。DSH **不内置任何索引源**，所以第一次一定是手动加。
+
+## 想自己托管索引时，主机只有一个硬要求
+
+DSH 对索引地址的要求是：**`http(s)`、返回 2xx、且不经过重定向**（重定向会被直接拒绝，
+不会跟到最终地址）。满足这条的静态主机都行，不限于某一家：
+
+| 主机 | 能不能用 | 说明 |
+|---|---|---|
+| jsDelivr / unpkg（从 npm 包取） | ✅ 200 直出 | 零运维；索引更新要跟一次 npm 发版 |
+| GitHub Pages / GitLab Pages | ✅ 200 直出 | 索引可以独立于发版更新；国内访问 github.io 偏慢 |
+| 对象存储（OSS / COS / 七牛）公开读 + 默认域名 | ✅ 200 直出 | 国内快；按量几块钱一个月 |
+| **Gitee 仓库 raw** | ❌ | `gitee.com/<u>/<r>/raw/<branch>/<file>` 返回 **302** 跳到
+  `raw.giteeusercontent.com/…?signature=…`，签名每次不同、无法作为固定地址配置 |
+| 任何带重定向的 CDN / 短链 | ❌ | 同理被拒 |
+
+所以 Gitee 适合放源码，不适合当索引主机——**不是 GitHub 专属，是"不重定向"专属**。
 
 ## 这个索引里有什么
 
