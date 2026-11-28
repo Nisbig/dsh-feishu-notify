@@ -104,8 +104,16 @@ test('超时返回 undefined（调用方据此回落 next()，不卡死 agent）
   const hub = createApprovalHub({ timeoutMs: 1000 })
   const pending = hub.register({ id: 't1', toolName: 'pwsh' })
   const started = Date.now()
-  const outcome = await pending.promise
-  assert.equal(outcome, undefined)
+  // hub 的超时定时器是 unref 的（生产中不能拖住宿主进程退出），所以这里必须自己
+  // 保住事件循环：否则循环排空、timer 不触发，node:test 会判
+  // "Promise resolution is still pending but the event loop has already resolved"，
+  // 连带把本文件后面的用例全部标成 cancelledByParent。
+  const keepAlive = setTimeout(() => {}, 5000)
+  try {
+    assert.equal(await pending.promise, undefined)
+  } finally {
+    clearTimeout(keepAlive)
+  }
   assert.ok(Date.now() - started >= 900, '应当真的等到超时')
   assert.equal(hub.size, 0)
 })

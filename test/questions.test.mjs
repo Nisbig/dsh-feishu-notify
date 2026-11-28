@@ -92,7 +92,14 @@ test('超时返回 undefined（调用方据此回落 next()）', async () => {
   const hub = createQuestionHub({ timeoutMs: 1000 })
   const pending = hub.register(withOptions(['A']))
   const started = Date.now()
-  assert.equal(await pending.promise, undefined)
+  // 同 interactions.test.mjs：超时定时器是 unref 的，测试要自己保住事件循环，
+  // 否则 Promise 永远 pending，后面的用例会被 cancelledByParent 连坐。
+  const keepAlive = setTimeout(() => {}, 5000)
+  try {
+    assert.equal(await pending.promise, undefined)
+  } finally {
+    clearTimeout(keepAlive)
+  }
   assert.ok(Date.now() - started >= 900)
   assert.equal(hub.size, 0)
 })
