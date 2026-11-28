@@ -54,6 +54,7 @@
     "docs": "node scripts/gen-docs.mjs",
     "market:gen": "node scripts/gen-market.mjs",
     "market:check": "node scripts/validate-market.mjs",
+    "prepublishOnly": "node scripts/gen-market.mjs --with-local && node scripts/validate-market.mjs",
     "send-file": "node scripts/send-file.mjs",
     "dist": "node scripts/dist.mjs",
     "doctor": "node scripts/doctor.mjs"

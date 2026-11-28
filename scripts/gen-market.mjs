@@ -22,6 +22,17 @@ const OUTPUT = path.join(MARKET, 'index.json')
 const REGISTRY = 'https://registry.npmjs.org'
 const DOWNLOADS = 'https://api.npmjs.org/downloads/point/last-week'
 const CHECK_ONLY = process.argv.includes('--check')
+/**
+ * --with-local：把仓库当前版本也写进索引。
+ *
+ * 为什么需要它：索引跟着 npm 包一起发，但发版那一刻 registry 上还没有这个版本，
+ * 于是包里的索引永远滞后一版（发 0.29.1 时只能列到 0.29.0）。npm publish 会先跑
+ * prepublishOnly，这一步用 --with-local 把即将发布的版本补进索引，包里那份就正确了。
+ *
+ * 只在 prepublishOnly 里用：平时（含 CI）跑不带这个 flag，绝不凭空列出 registry 上没有的版本。
+ */
+const WITH_LOCAL = process.argv.includes('--with-local')
+const PKG = JSON.parse(await fs.readFile(path.join(ROOT, 'package.json'), 'utf8'))
 
 const UA = 'dsh-market-index-generator (+https://gitee.com/zy230252/dsh-feishu-notify)'
 
@@ -133,6 +144,20 @@ function buildPlugin(entry, doc, downloads) {
   return plugin
 }
 
+/** --with-local：把仓库当前版本补进索引（仅 prepublishOnly 使用，见上方注释）。 */
+function prependLocalVersion(plugin) {
+  if (PKG.name !== plugin.name) return
+  if (!PKG.dsh?.bundle) return
+  if (!/^\d+\.\d+\.\d+/.test(PKG.version ?? '')) return
+  if (plugin.versions.some((v) => v.version === PKG.version)) return
+  const record = { version: PKG.version, publishTimestamp: Math.floor(Date.now() / 1000), source: { type: 'npm' } }
+  const range = PKG.engines?.dsh
+  if (typeof range === 'string' && range.trim()) record.engines = { dsh: range.trim() }
+  plugin.versions.unshift(record)
+  plugin.versions.sort((a, b) => compareVersions(b.version, a.version))
+  process.stdout.write(`  含本地未发布版本 ${PKG.version}（--with-local，随本次发布上线）\n`)
+}
+
 async function main() {
   const sources = JSON.parse(await fs.readFile(SOURCES, 'utf8'))
   if (!sources.title?.en) throw new Error('sources.json: title 必须带 en（DSH 要求本地化文本对象含 en）')
@@ -153,6 +178,7 @@ async function main() {
     const doc = await getJson(`${REGISTRY}/${entry.name.startsWith('@') ? entry.name.replace('/', '%2F') : entry.name}`)
     const downloads = await weeklyDownloads(entry.name)
     const plugin = buildPlugin(entry, doc, downloads)
+    if (WITH_LOCAL) prependLocalVersion(plugin)
     process.stdout.write(
       `  ${plugin.versions.length} 个版本，最新 ${plugin.versions[0].version}` +
         (downloads === null ? '' : `，周下载 ${downloads}`) +
