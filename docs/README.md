@@ -6,6 +6,7 @@
 |---|---|
 | 第一次装、想尽快收到一条通知 | [从零配置（quickstart）](quickstart.md) |
 | 不想敲命令，想在插件页点两下装 | [从「发现」页安装](install-from-discover.md) |
+| 想自己托管索引（改索引不发版） | [自己托管插件索引](hosting-the-index.md) |
 | **装完发现没反应，想知道到底缺什么** | 先跑 `npm run doctor`，再查 [排错](troubleshooting.md) |
 | 查某个字段 / 环境变量到底叫什么、默认值多少 | [配置项参考](config-reference.md)（**自动生成**，与代码同步） |
 | 各平台怎么拿 webhook / token | [渠道接入](channels.md) |
