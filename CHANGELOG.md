@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.30.1] — 未发布
+
+> 装完插件之后那一步：**页面自己说清还差什么。**
+
+### 新增
+
+- **配置页「下一步」引导条**：顶部按状态显示一句话，配好即自动消失。
+  - 还没启用任何渠道 → 「还差一步就能收到通知：把飞书群机器人的 Webhook 粘到「推送渠道 → 飞书」→ 发送测试消息 → 保存」，
+    并注明"只想要通知到这里就结束；想在飞书里点允许/拒绝才需要建企业自建应用"。
+  - 开关开了但没填地址 → 点名哪些渠道会在发送时被跳过。
+- 之前页面顶部只有一行「未启用任何渠道」的小字，装完插件的人不知道下一步点哪儿。
+
 ## [0.30.0] — 未发布
 
 > 只加一个诊断信号，不动通知路径：**插件还能不能收到宿主事件，页面上一眼可见。**
