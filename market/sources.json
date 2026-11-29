@@ -22,7 +22,8 @@
       "author": "zy230252",
       "homepage": "https://github.com/Nisbig/dsh-feishu-notify#readme",
       "repository": { "url": "https://github.com/Nisbig/dsh-feishu-notify" },
-      "category": "notify"
+      "category": "notify",
+      "keywords": ["feishu", "lark", "飞书", "通知", "审批", "提醒", "notification", "dsh-plugin"]
     }
   ]
 }

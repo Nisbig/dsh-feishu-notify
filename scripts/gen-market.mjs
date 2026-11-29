@@ -135,6 +135,12 @@ function buildPlugin(entry, doc, downloads) {
   }
   const metadata = {}
   if (entry.category) metadata.category = entry.category
+  // keywords 会进「发现」页的搜索匹配范围（包名 + 作者 + keywords + 各语言标题/描述/分类标签）。
+  // 注意字段位置：插件级 `keywords` 会被校验器当未知字段丢掉，必须在 metadata.keywords。
+  const keywords = Array.isArray(entry.keywords) && entry.keywords.length
+    ? entry.keywords
+    : (Array.isArray(highest?.keywords) ? highest.keywords : [])
+  if (keywords.length) metadata.keywords = keywords
   if (Array.isArray(entry.labels) && entry.labels.length) metadata.labels = entry.labels
   const sortKeys = { ...(entry.sortKeys ?? {}) }
   if (downloads !== null) sortKeys.npm_weekly_downloads = downloads

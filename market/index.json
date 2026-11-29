@@ -46,6 +46,16 @@
       },
       "metadata": {
         "category": "notify",
+        "keywords": [
+          "feishu",
+          "lark",
+          "飞书",
+          "通知",
+          "审批",
+          "提醒",
+          "notification",
+          "dsh-plugin"
+        ],
         "sortKeys": {
           "npm_weekly_downloads": 331
         }
