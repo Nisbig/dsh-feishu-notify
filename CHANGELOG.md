@@ -23,6 +23,15 @@ All notable changes to this project are documented here. The format follows
 
 - 新增 5 个边界用例（`test/health.test.mjs`），覆盖 idle / warn / ok 四种组合。
 
+### 文档
+
+- **README 第一屏改成分叉**：先让读者选「A. 只要通知（2 步，3 分钟）」还是
+  「B. 通知 + 在飞书里点按钮（5 步）」，并写死一句「群自定义机器人是单向的，点按钮必须走 B」。
+  之前两种用法的门槛被顺着讲下来，大部分人会在"建自建应用"那步放弃。
+- `docs/quickstart.md` 顶部加「先确认你要走哪条路」对照：A 只做 0–2 步 + 第 6 步填 Webhook，
+  **跳过 3/4/5**（建应用、`.env`、SDK）。
+- 配置页「飞书」渠道说明改为先给 2 步的单向路径，再给自建应用（`docs/config-reference.md` 已重新生成）。
+
 ## [0.29.1] — 2026-11-28
 
 > 只改「怎么装」和元数据，不动插件行为。

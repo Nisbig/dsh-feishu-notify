@@ -9,7 +9,19 @@ Push a notification when a [DSH (DeepSeek Harness)](https://github.com/deepseek-
 
 **English** · [中文说明](README.zh.md) · [Docs index](docs/README.md) · [Config reference](docs/config-reference.md) · [Quickstart](docs/quickstart.md) · [Contributing](CONTRIBUTING.md)
 
-**First time here? Read [setup from scratch (quickstart)](docs/quickstart.md)** — environment → profile entry → Feishu app → `.env` → point-and-click page.
+## Pick a path first — the two ways cost very different amounts of effort 
+
+| | **A. Notifications only** | **B. Notifications + tap-to-approve** |
+|---|---|---|
+| What you get | A card in Feishu when a turn ends or fails | Plus: tap **✅ Allow once** to continue, answer questions, route commands by title, send/receive images and files |
+| Steps | **2**: add a custom group bot, copy its webhook, paste it | **5**: also create a Feishu **self-built app**, grant 3 scopes, publish it, fill `.env` |
+| Time | ~3 minutes | 15–30 minutes (all in the Feishu console) |
+| Public URL needed | No | No (long connection) |
+
+> ⚠️ **A custom group bot is one-way** — it can send, but it cannot receive your replies.
+> So "tap Allow in Feishu" **requires** B. If you only want notifications, A is enough; don't build an app.
+
+**Notifications only → read "A. Notifications only" below ｜ Want the buttons → [B: build the app](docs/quickstart.md)**
 
 > **Current focus: Feishu.** WeCom / DingTalk / Slack / Discord / Telegram / email / generic webhook all still
 > work and are covered by tests, but the docs and the settings page are Feishu-first. To show only Feishu:
@@ -74,7 +86,17 @@ Add a mount entry to the profile (`name` is the package name), then open `/plugi
       name: 'dsh-feishu-lark-notify'
 ```
 
-Full walkthrough (create the app, scopes, `.env`) in [setup from scratch](docs/quickstart.md).
+### A. Notifications only: 2 steps
+
+1. Feishu group → group settings → group bots → add bot → **Custom bot** → copy its webhook URL
+2. Open `http://127.0.0.1:<dsh port>/plugins/feishu-notify` → the **Feishu** card → paste the webhook → **Send test message** → Save
+
+If the test card arrives, you are done — every finished turn now pushes a card. **No app, no `.env`, no SDK.**
+
+### B. Notifications + two-way: 5 steps
+
+Create the self-built app → grant scopes → publish a version → fill `.env` → pick a chat.
+Steps 3–5 in [setup from scratch](docs/quickstart.md) are exactly this extra part.
 
 ## Install
 

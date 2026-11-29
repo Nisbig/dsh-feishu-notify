@@ -28,7 +28,7 @@
 | `useAppBot` | 布尔 | `false` | 用应用机器人发消息（统一身份，推荐） | `DSH_NOTIFY_FEISHU_USE_APP_BOT` |
 | `receiveChatIds` | 会话列表 | `[]` | 通知发到这些会话（群 / 单聊）（例：`oc_xxxx（在下面「飞书会话」里选）`） | `DSH_NOTIFY_FEISHU_RECEIVE_CHATS` |
 
-> 发消息用「群自定义机器人」的 webhook；要接收 @机器人 指令则需另建「企业自建应用」，填下面的 App ID/Secret（详见 docs/inbound.md）。关键词白名单会校验正文（否则 code=19024），把标题前缀设成该关键词即可。
+> 只想收通知：用「群自定义机器人」的 webhook 就够（2 步、单向、3 分钟，不用建应用）。想在飞书里点「允许/拒绝」、收 @机器人 指令、收发文件：再建「企业自建应用」并填下面的 App ID/Secret（详见 docs/inbound.md）。关键词白名单会校验正文（否则 code=19024），把标题前缀设成该关键词即可。
 
 ### `wecom` · 企业微信
 
