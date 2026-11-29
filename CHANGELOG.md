@@ -4,7 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [0.29.1] — 未发布
+## [0.30.0] — 未发布
+
+> 只加一个诊断信号，不动通知路径：**插件还能不能收到宿主事件，页面上一眼可见。**
+
+### 新增
+
+- **出站活性（`health.outbound`）**：收到任意 `session/event` 就记 `lastEventAt`，
+  配置页「链路状态」多一行 `📡 上次收到会话事件：x 分钟前`。
+  - 探活只能证明「连得上飞书」，证明不了「宿主还在给事件」。DSH 升级后如果事件订阅变了，
+    插件会安静地再也不发通知，而探活依然 🟢 —— 用户只会以为「最近真的没活儿」。
+  - 判定边界（都有单测）：没事件且无会话在跑 → `idle`（不吓人）；**有会话在跑但一次事件都没收到**
+    → `warn`；有会话在跑且超过 10 分钟没事件 → `warn`；长时间没事件但没有会话在跑 → 仍是 `ok`。
+  - 记的是**任意**会话事件而不只是 `turn/end`：长任务跑 30 分钟不该被误判成"收不到事件"。
+- `/api/state` 的 `health` 增加 `lastEventAt` 与 `outbound: { lastEventAt, runningSessions, summary }`。
+
+### 测试
+
+- 新增 5 个边界用例（`test/health.test.mjs`），覆盖 idle / warn / ok 四种组合。
+
+## [0.29.1] — 2026-11-28
 
 > 只改「怎么装」和元数据，不动插件行为。
 

@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { apply } from '../lib/index.js'
+import { describeOutboundEvents, OUTBOUND_STALE_MS } from '../lib/liveness.js'
 import { sendRaw, fetchWithRetry } from '../lib/channels/feishu.js'
 import { fakeCtx, fakeWebServer, fakeRequest, fakeResponse, waitFor, closeAllServers } from './helpers.mjs'
 
@@ -183,4 +184,37 @@ test('重试：deliver 遇到网络抖动仍能发出去', async () => {
   )
   assert.equal(calls, 2)
   assert.equal(results[0].ok, true)
+})
+
+// 出站活性：探活只能证明「连得上飞书」，证明不了「宿主还在给事件」。
+// 这一组纯粹锁这几句话的判定边界，防止以后把「没任务」误报成「插件坏了」。
+const NOW = 1_800_000_000_000
+
+test('出站活性：没事件也没会话在跑 → idle，不报错', () => {
+  const out = describeOutboundEvents({ lastEventAt: 0, runningSessions: 0 }, NOW)
+  assert.equal(out.level, 'idle')
+  assert.match(out.text, /还没收到过会话事件/)
+})
+
+test('出站活性：没事件但有会话在跑 → warn（这才是真可疑）', () => {
+  const out = describeOutboundEvents({ lastEventAt: 0, runningSessions: 2 }, NOW)
+  assert.equal(out.level, 'warn')
+  assert.match(out.text, /有会话在跑，但一次会话事件都没收到/)
+})
+
+test('出站活性：刚收到过事件 → ok，并说清多久以前', () => {
+  assert.deepEqual(describeOutboundEvents({ lastEventAt: NOW - 5_000, runningSessions: 1 }, NOW), { level: 'ok', text: '上次收到会话事件：5 秒前' })
+  assert.deepEqual(describeOutboundEvents({ lastEventAt: NOW - 3 * 60_000, runningSessions: 0 }, NOW), { level: 'ok', text: '上次收到会话事件：3 分钟前' })
+})
+
+test('出站活性：有会话在跑 + 超过阈值没事件 → warn', () => {
+  const out = describeOutboundEvents({ lastEventAt: NOW - OUTBOUND_STALE_MS, runningSessions: 1 }, NOW)
+  assert.equal(out.level, 'warn')
+  assert.match(out.text, /已经 10 分钟没收到宿主事件/)
+})
+
+test('出站活性：长时间没事件但没有会话在跑 → 仍然是 ok（没人跑当然没事件）', () => {
+  const out = describeOutboundEvents({ lastEventAt: NOW - 3 * 60 * 60_000, runningSessions: 0 }, NOW)
+  assert.equal(out.level, 'ok')
+  assert.equal(out.text, '上次收到会话事件：180 分钟前')
 })

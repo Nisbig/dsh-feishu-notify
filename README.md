@@ -53,7 +53,9 @@ session session-xxxx · D:\projects\日常
 - **New-session form card**: choose the title, pick a workspace from a dropdown, or create a new workspace on the fly by typing a name (it is created next to the current project).
 - **Attachments both ways**: images and files sent from Feishu are downloaded and their path handed to the session; `npm run send-file` pushes your artifacts back to Feishu.
 - **One-command check-up**: `npm run doctor` verifies config, scopes, chat reachability and a real send — it tells you what is missing instead of leaving you with an error code.
-- **The link is visible**: the page shows last inbound time, probe status and the last failure text; a probe runs every 3 minutes so a dead connection is no longer silent.
+- **The link is visible**: the page shows last inbound time, probe status, the last failure text **and
+  the last time a session event arrived** — so "no tasks lately" and "the plugin stopped receiving host
+  events" no longer look the same. A probe runs every 3 minutes so a dead connection is not silent either.
 - **Trim the payload**: reasoning is **not pushed** by default, and prompt / answer / project / tool count / duration / time / session are eight individual toggles.
 - **Resilient by default**: sends retry once, a dropped link surfaces in the probe, and a broken notifier only writes a log line.
 
