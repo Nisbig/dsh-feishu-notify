@@ -57,10 +57,20 @@
           "dsh-plugin"
         ],
         "sortKeys": {
-          "npm_weekly_downloads": 331
+          "npm_weekly_downloads": 1001
         }
       },
       "versions": [
+        {
+          "version": "0.30.2",
+          "publishTimestamp": 1796212462,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.0-rc.2"
+          }
+        },
         {
           "version": "0.30.1",
           "publishTimestamp": 1795918788,
