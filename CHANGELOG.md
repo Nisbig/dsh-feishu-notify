@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [0.30.2] — 未发布
+
+> 飞书里看到的终于不是 Markdown 源码了。
+
+### 修复
+
+- **最终回答在卡片里显示成 Markdown 源码**（`##`、```、`| a | b |`、反引号原样出现）。
+  根因是飞书卡片 1.0 的 `lark_md` **只渲染行内样式**（粗体/斜体/删除线/链接/@/换行），
+  标题、代码块、表格、列表符号、图片、引用一律当字面量。而 agent 的回答天然是 Markdown。
+- 新增 `lib/lark-md.js`：`toLarkMd()` / `toPlainText()`，在 `payload()` 里只对**最终回答**过一遍，
+  卡片与纯文本两条路都修好：
+  - `# 标题` → `**标题**`
+  - `- 项` / `* 项` / `+ 项` → `• 项`（有序列表保留数字）
+  - ``` 代码块 ``` → 每行前缀 `┃`，围栏消失；块内不做行内转换（代码里的 `#` 不会被当标题）
+  - `| a | b |` → `a ｜ b`，表格分隔行丢弃
+  - 行内代码去反引号；`[文字](url)` → `文字（url）`；`![alt](url)` → `alt`；HTML 标签去掉
+  - 已经是 `**粗体**` 的不二次包裹，`__x__` 归一到 `**x**`，`~~删除~~` 保留
+- 纯文本模式（`format: text`）走 `toPlainText()`，把标记全部去掉，而不是留 `**`。
+
+### 测试
+
+- 新增 `test/lark-md.test.mjs`（11 个用例：标题/列表/代码块/表格/行内/保真/引用/空行/纯文本/原样/空输入）。
+- 全量 383 → 394，全绿。
+
 ## [0.30.1] — 未发布
 
 > 装完插件之后那一步：**页面自己说清还差什么。**
